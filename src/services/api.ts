@@ -1,0 +1,135 @@
+import { api } from "@/services/api-client";
+import type {
+  ApiKey,
+  AuthResult,
+  CreatedKey,
+  DashboardData,
+  Group,
+  LedgerEntry,
+  Model,
+  ModelUsage,
+  Order,
+  RechargePackage,
+  RequestLog,
+  Stats,
+  User,
+} from "@/types/api";
+
+/* ───────── 认证 ───────── */
+export const AuthApi = {
+  login: (email: string, password: string) =>
+    api.request<AuthResult>("/api/auth/login", {
+      method: "POST",
+      data: { email, password },
+      skipAuth: true,
+    }),
+  register: (payload: { email: string; password: string; nickname?: string; inviteCode?: string }) =>
+    api.request<AuthResult>("/api/auth/register", {
+      method: "POST",
+      data: payload,
+      skipAuth: true,
+    }),
+  me: () => api.request<{ user: User }>("/api/auth/me"),
+};
+
+/* ───────── 仪表盘 ───────── */
+export const DashboardApi = {
+  overview: () => api.request<DashboardData>("/api/dashboard"),
+};
+
+/* ───────── 密钥 ───────── */
+export const KeyApi = {
+  list: () => api.request<{ items: ApiKey[] }>("/api/keys"),
+  create: (payload: {
+    name: string;
+    groupId: number;
+    quotaLimit: number;
+    concurrency: number;
+    expireDays: number;
+    customKey?: string;
+  }) => api.request<CreatedKey>("/api/keys", { method: "POST", data: payload }),
+  updateStatus: (id: number, status: string) =>
+    api.request<unknown>(`/api/keys/${id}/status`, { method: "PUT", data: { status } }),
+  updateGroup: (id: number, groupId: number) =>
+    api.request<unknown>(`/api/keys/${id}/group`, { method: "PUT", data: { groupId } }),
+  remove: (id: number) => api.request<unknown>(`/api/keys/${id}`, { method: "DELETE" }),
+};
+
+/* ───────── 模型 ───────── */
+export const CatalogApi = {
+  groups: () => api.request<{ items: Group[] }>("/api/catalog/groups"),
+  models: (params: { group?: number; vendor?: string; q?: string } = {}) => {
+    const query = new URLSearchParams();
+    if (params.group) query.set("group", String(params.group));
+    if (params.vendor) query.set("vendor", params.vendor);
+    if (params.q) query.set("q", params.q);
+    const suffix = query.toString() ? `?${query.toString()}` : "";
+    return api.request<{ items: Model[]; vendors: string[] }>(`/api/catalog/models${suffix}`);
+  },
+  endpoints: () =>
+    api.request<{ default: string; items: { path: string; name: string; note: string }[] }>(
+      "/api/catalog/endpoints",
+    ),
+};
+
+/* ───────── 用量 ───────── */
+export const UsageApi = {
+  summary: (days = 7) =>
+    api.request<{
+      days: number;
+      series: { date: string; requests: number; tokens: number; cost: number }[];
+      stats: Stats;
+      models: ModelUsage[];
+      recent: RequestLog[];
+    }>(`/api/usage/summary?days=${days}`),
+  logs: (params: { model?: string; status?: string; limit?: number; offset?: number } = {}) => {
+    const query = new URLSearchParams();
+    if (params.model) query.set("model", params.model);
+    if (params.status) query.set("status", params.status);
+    query.set("limit", String(params.limit ?? 20));
+    query.set("offset", String(params.offset ?? 0));
+    return api.request<{ items: RequestLog[]; total: number }>(`/api/usage/logs?${query}`);
+  },
+  exportUrl: () => "/api/usage/export",
+};
+
+/* ───────── 账单 ───────── */
+export const BillingApi = {
+  packages: () => api.request<{ items: RechargePackage[] }>("/api/billing/packages"),
+  createOrder: (packageId: number, payMethod: string) =>
+    api.request<{
+      orderNo: string;
+      amountCny: number;
+      creditUsd: number;
+      payMethod: string;
+      status: string;
+    }>("/api/billing/orders", { method: "POST", data: { packageId, payMethod } }),
+  pay: (orderNo: string) =>
+    api.request<{ orderNo: string; status: string; creditUsd: number }>(
+      `/api/billing/orders/${orderNo}/pay`,
+      { method: "POST" },
+    ),
+  orders: () => api.request<{ items: Order[] }>("/api/billing/orders"),
+  redeem: (code: string) =>
+    api.request<{ creditUsd: number; concurrency: number }>("/api/billing/redeem", {
+      method: "POST",
+      data: { code },
+    }),
+  referral: () =>
+    api.request<{ code: string; invited: number; reward: number; perInvite: number }>(
+      "/api/billing/referral",
+    ),
+};
+
+/* ───────── 个人资料 ───────── */
+export const ProfileApi = {
+  updateNickname: (nickname: string) =>
+    api.request<unknown>("/api/profile/nickname", { method: "PUT", data: { nickname } }),
+  updatePassword: (oldPassword: string, newPassword: string) =>
+    api.request<unknown>("/api/profile/password", {
+      method: "PUT",
+      data: { oldPassword, newPassword },
+    }),
+  ledger: (limit = 20) =>
+    api.request<{ items: LedgerEntry[]; balance: number }>(`/api/profile/ledger?limit=${limit}`),
+};
