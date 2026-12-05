@@ -2,12 +2,11 @@
 
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Check, CreditCard, Gift, Sparkles, Wallet } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { PayModal } from "@/components/pay-modal";
 import { Card, Empty, PageHeader, useToast } from "@/components/ui";
 import { BillingApi, PayApi } from "@/services/api";
-import { useAuthStore } from "@/stores/use-auth-store";
 import type { PayMeta, PayOrderInfo, RechargePackage } from "@/types/api";
 import { dateTime, usd, usdCost } from "@/utils/format";
 import { useI18n } from "@/lib/i18n";
@@ -20,6 +19,7 @@ const CHANNEL_ICON: Record<string, string> = {
 
 export default function BillingPage() {
   const { t, lang } = useI18n();
+  const router = useRouter();
   const [packages, setPackages] = useState<RechargePackage[]>([]);
   const [orders, setOrders] = useState<PayOrderInfo[]>([]);
   const [meta, setMeta] = useState<PayMeta | null>(null);
@@ -29,7 +29,6 @@ export default function BillingPage() {
   const [channel, setChannel] = useState("aggpay");
   const [payMethod, setPayMethod] = useState("wechat");
   const [busy, setBusy] = useState(false);
-  const [current, setCurrent] = useState<PayOrderInfo | null>(null);
   const toast = useToast();
 
   const rate = meta?.rate ?? 7.1;
@@ -93,8 +92,8 @@ export default function BillingPage() {
         amountCny: mode === "custom" ? customValue : undefined,
         payMethod: channel === "aggpay" ? payMethod : channel,
       });
-      setCurrent(created);
       setOrders((prev) => [created, ...prev].slice(0, 20));
+      router.push(`/pay/${created.orderNo}`);
     } catch (err) {
       toast(err instanceof Error ? err.message : t("下单失败"), "err");
     } finally {
@@ -230,80 +229,138 @@ export default function BillingPage() {
         </Card>
       )}
 
-      <Card style={{ marginBottom: 24 }}>
-        <div className="card-head">
-          <h2 className="card-title">{t("支付方式")}</h2>
-          <span className="chip">{mode === "package" ? picked?.name ?? t("未选择套餐") : `¥${customValue.toFixed(2)}`}</span>
-        </div>
+      <div className="pay-checkout">
+        <Card>
+          <div className="card-head">
+            <h2 className="card-title">{t("支付方式")}</h2>
+            <span className="chip">{t("扫码支付")}</span>
+          </div>
 
-        <div className="grid g2" style={{ gap: 10, marginBottom: 16 }}>
-          {(meta?.methods ?? []).map((m) => {
-            const disabled = !m.enabled;
-            const active = channel === m.channel;
-            return (
-              <button
-                key={m.channel}
-                onClick={() => !disabled && setChannel(m.channel)}
-                disabled={disabled}
-                style={{
-                  display: "flex", alignItems: "center", gap: 12, textAlign: "left",
-                  padding: "12px 14px", borderRadius: 12, cursor: disabled ? "not-allowed" : "pointer",
-                  border: `1px solid ${active ? "var(--primary-2)" : "var(--border)"}`,
-                  background: active ? "var(--primary-soft)" : "var(--card)",
-                  opacity: disabled ? 0.5 : 1,
-                }}
-              >
-                <span
+          <div style={{ display: "grid", gap: 10 }}>
+            {(meta?.methods ?? []).map((m) => {
+              const disabled = !m.enabled;
+              const active = channel === m.channel;
+              return (
+                <button
+                  key={m.channel}
+                  onClick={() => !disabled && setChannel(m.channel)}
+                  disabled={disabled}
                   style={{
-                    width: 34, height: 34, borderRadius: 10, display: "grid", placeItems: "center",
-                    background: "var(--card2)", fontSize: 12, fontWeight: 700,
+                    display: "flex",
+                    alignItems: "center",
+                    gap: 12,
+                    textAlign: "left",
+                    padding: "14px 16px",
+                    borderRadius: 12,
+                    cursor: disabled ? "not-allowed" : "pointer",
+                    border: `1px solid ${active ? "var(--primary-2)" : "var(--border)"}`,
+                    background: active ? "var(--primary-soft)" : "var(--card)",
+                    opacity: disabled ? 0.5 : 1,
                   }}
                 >
-                  {t(CHANNEL_ICON[m.channel]) || <CreditCard size={15} />}
-                </span>
-                <span style={{ flex: 1, minWidth: 0 }}>
-                  <span style={{ display: "block", fontSize: 13.5, fontWeight: 600 }}>
-                    {t(m.name)}{disabled ? t("（未开通）") : ""}
+                  <span
+                    style={{
+                      width: 36,
+                      height: 36,
+                      borderRadius: 10,
+                      display: "grid",
+                      placeItems: "center",
+                      background: "var(--card2)",
+                      fontSize: 12,
+                      fontWeight: 700,
+                      flex: "0 0 auto",
+                    }}
+                  >
+                    {t(CHANNEL_ICON[m.channel]) || <CreditCard size={15} />}
                   </span>
-                  <span style={{ display: "block", fontSize: 11.5, color: "var(--muted2)", marginTop: 2 }}>
-                    {m.note || "—"}
+                  <span style={{ flex: 1, minWidth: 0 }}>
+                    <span style={{ display: "block", fontSize: 14, fontWeight: 600 }}>
+                      {t(m.name)}
+                      {disabled ? t("（未开通）") : ""}
+                    </span>
+                    <span style={{ display: "block", fontSize: 12, color: "var(--muted2)", marginTop: 3 }}>
+                      {m.note || "—"}
+                    </span>
                   </span>
-                </span>
-                {active ? <Check size={16} style={{ color: "var(--primary-text)" }} /> : null}
-              </button>
-            );
-          })}
-        </div>
-
-        {channel === "aggpay" ? (
-          <div className="row" style={{ gap: 8, marginBottom: 14 }}>
-            {[
-              { v: "wechat", label: t("微信支付") },
-              { v: "alipay", label: t("支付宝") },
-            ].map((t) => (
-              <button
-                key={t.v}
-                className={`btn btn-sm ${payMethod === t.v ? "btn-primary" : ""}`}
-                onClick={() => setPayMethod(t.v)}
-              >
-                {t.label}
-              </button>
-            ))}
+                  {active ? <Check size={17} style={{ color: "var(--primary-text)" }} /> : null}
+                </button>
+              );
+            })}
           </div>
-        ) : null}
 
-        <div className="between" style={{ paddingTop: 14, borderTop: "1px solid var(--border-soft)" }}>
-          <div>
-            <div style={{ fontSize: 12, color: "var(--muted2)" }}>{t("应付金额")}</div>
-            <div className="num" style={{ fontSize: 22, fontWeight: 750 }}>
-              ¥{amountPreview.toFixed(2)}
+          {channel === "aggpay" ? (
+            <div style={{ marginTop: 18 }}>
+              <label className="label">{t("选择支付应用")}</label>
+              <div className="pay-apps">
+                {[
+                  { v: "wechat", label: t("微信支付") },
+                  { v: "alipay", label: t("支付宝") },
+                ].map((item) => (
+                  <button
+                    key={item.v}
+                    className={`pay-app ${payMethod === item.v ? "is-on" : ""}`}
+                    onClick={() => setPayMethod(item.v)}
+                  >
+                    {item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          ) : null}
+        </Card>
+
+        <Card className="pay-summary">
+          <div style={{ fontSize: 12.5, color: "var(--muted)" }}>{t("订单摘要")}</div>
+          <div style={{ marginTop: 6, fontSize: 14.5, fontWeight: 650 }}>
+            {mode === "package" ? picked?.name ?? t("未选择套餐") : t("自定义充值")}
+          </div>
+
+          <div style={{ marginTop: 18, fontSize: 12, color: "var(--muted2)" }}>{t("应付金额")}</div>
+          <div
+            className="num"
+            style={{ fontSize: 34, fontWeight: 760, letterSpacing: "-0.02em", lineHeight: 1.15 }}
+          >
+            ¥{amountPreview.toFixed(2)}
+          </div>
+
+          <div
+            style={{
+              marginTop: 14,
+              padding: "10px 12px",
+              borderRadius: 12,
+              background: "var(--card2)",
+              display: "grid",
+              gap: 6,
+              fontSize: 12.5,
+            }}
+          >
+            <div className="between">
+              <span style={{ color: "var(--muted)" }}>{t("到账额度")}</span>
+              <span className="num" style={{ fontWeight: 700, color: "var(--primary-text)" }}>
+                {usd(creditPreview, 2)}
+              </span>
+            </div>
+            <div className="between">
+              <span style={{ color: "var(--muted)" }}>{t("折算汇率")}</span>
+              <span className="num" style={{ color: "var(--muted2)" }}>
+                1 USD = ¥{rate.toFixed(2)}
+              </span>
             </div>
           </div>
-          <button className="btn btn-primary" onClick={submit} disabled={busy}>
-            {busy ? t("下单中…") : t("去支付")}
+
+          <button
+            className="btn btn-primary"
+            style={{ width: "100%", justifyContent: "center", marginTop: 16, height: 42 }}
+            onClick={submit}
+            disabled={busy || amountPreview <= 0}
+          >
+            {busy ? t("下单中…") : amountPreview <= 0 ? t("请先选择套餐") : t("去支付")}
           </button>
-        </div>
-      </Card>
+          <div style={{ marginTop: 10, fontSize: 11.5, lineHeight: 1.7, color: "var(--muted2)" }}>
+            {t("下单后进入收银台扫码支付，到账后额度立即可用于全部模型。")}
+          </div>
+        </Card>
+      </div>
 
       <Card>
         <div className="card-head">
@@ -346,15 +403,6 @@ export default function BillingPage() {
         )}
       </Card>
 
-      <PayModal
-        open={!!current}
-        order={current}
-        onClose={() => setCurrent(null)}
-        onPaid={() => {
-          void load();
-          void useAuthStore.getState().refresh();
-        }}
-      />
     </AppShell>
   );
 }

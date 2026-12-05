@@ -1,6 +1,6 @@
 "use client";
 
-import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowUpRight, Check, Copy, RefreshCw, Search, X } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { useToast } from "@/components/ui";
@@ -155,6 +155,27 @@ export default function ModelsPage() {
   const [compare, setCompare] = useState<number[]>([]);
   const [comparing, setComparing] = useState(false);
   const [probeMs, setProbeMs] = useState<number | null>(null);
+  const restored = useRef(false);
+  const detailRef = useRef<Model | null>(null);
+
+  /** 详情状态写进 URL（?m=模型名），刷新 / 分享 / 浏览器后退都能回到同一模型 */
+  const openDetail = useCallback((m: Model | null) => {
+    if (typeof window === "undefined") {
+      setDetail(m);
+      detailRef.current = m;
+      return;
+    }
+    const wasOpen = !!detailRef.current;
+    setDetail(m);
+    detailRef.current = m;
+    const url = new URL(window.location.href);
+    if (m) url.searchParams.set("m", m.name);
+    else url.searchParams.delete("m");
+    const state = { m: m?.name ?? null };
+    // 打开详情时压一条历史，浏览器返回可直接回到列表；同级切换只替换
+    if (m && !wasOpen) window.history.pushState(state, "", url.toString());
+    else window.history.replaceState(state, "", url.toString());
+  }, []);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -174,6 +195,35 @@ export default function ModelsPage() {
   useEffect(() => {
     load();
   }, [load]);
+
+  // 刷新或分享链接进入时，按 URL 参数恢复详情
+  useEffect(() => {
+    if (restored.current || models.length === 0) return;
+    restored.current = true;
+    const name = new URLSearchParams(window.location.search).get("m");
+    if (!name) return;
+    const hit =
+      models.find((m) => m.name === name) ??
+      models.find((m) => m.name.toLowerCase() === name.toLowerCase());
+    if (hit) {
+      setDetail(hit);
+      detailRef.current = hit;
+    }
+  }, [models]);
+
+  // 浏览器前进 / 后退：按地址栏里的 ?m= 同步详情
+  useEffect(() => {
+    const onPop = () => {
+      const name = new URLSearchParams(window.location.search).get("m");
+      const hit = name
+        ? models.find((m) => m.name === name) ?? models.find((m) => m.name.toLowerCase() === name.toLowerCase()) ?? null
+        : null;
+      detailRef.current = hit;
+      setDetail(hit);
+    };
+    window.addEventListener("popstate", onPop);
+    return () => window.removeEventListener("popstate", onPop);
+  }, [models]);
 
   const list = useMemo(() => {
     let rows = models.filter((m) => {
@@ -236,7 +286,7 @@ export default function ModelsPage() {
   if (detail) {
     return (
       <AppShell>
-        <ModelDetail model={detail} probeMs={probeMs} siblings={models} onPick={setDetail} onBack={() => setDetail(null)} />
+        <ModelDetail model={detail} probeMs={probeMs} siblings={models} onPick={openDetail} onBack={() => openDetail(null)} />
       </AppShell>
     );
   }
@@ -400,8 +450,8 @@ export default function ModelsPage() {
                     data-picked={picked}
                     role="button"
                     tabIndex={0}
-                    onClick={() => setDetail(m)}
-                    onKeyDown={(e) => e.key === "Enter" && setDetail(m)}
+                    onClick={() => openDetail(m)}
+                    onKeyDown={(e) => e.key === "Enter" && openDetail(m)}
                   >
                     <VendorLogo vendor={m.vendor} />
                     <div className="mrow-id">

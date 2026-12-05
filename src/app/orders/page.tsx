@@ -1,9 +1,9 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
+import { useRouter } from "next/navigation";
 import { RefreshCw, RotateCcw, Search, XCircle } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { PayModal } from "@/components/pay-modal";
 import { Card, Empty, Modal, PageHeader, Pager, Segmented, useToast } from "@/components/ui";
 import { PayApi } from "@/services/api";
 import { useAuthStore } from "@/stores/use-auth-store";
@@ -32,12 +32,12 @@ type Filter = "all" | "paid" | "pending" | "refunded";
 
 export default function OrdersPage() {
   const { t } = useI18n();
+  const router = useRouter();
   const [orders, setOrders] = useState<PayOrderInfo[]>([]);
   const [q, setQ] = useState("");
   const [status, setStatus] = useState<Filter>("all");
   const [page, setPage] = useState(1);
   const [size, setSize] = useState(20);
-  const [current, setCurrent] = useState<PayOrderInfo | null>(null);
   const [refundFor, setRefundFor] = useState<PayOrderInfo | null>(null);
   const [reason, setReason] = useState("");
   const [busy, setBusy] = useState(false);
@@ -76,7 +76,6 @@ export default function OrdersPage() {
     try {
       await PayApi.cancel(o.orderNo);
       toast(t("订单已取消"), "ok");
-      if (current?.orderNo === o.orderNo) setCurrent(null);
       void load();
     } catch (err) {
       toast(err instanceof Error ? err.message : t("取消失败"), "err");
@@ -164,13 +163,13 @@ export default function OrdersPage() {
                         <div className="row" style={{ gap: 6, justifyContent: "flex-end" }}>
                           {o.status === "pending" ? (
                             <>
-                              <button className="btn btn-sm btn-primary" onClick={() => setCurrent(o)}>{t("继续支付")}</button>
+                              <button className="btn btn-sm btn-primary" onClick={() => router.push(`/pay/${o.orderNo}`)}>{t("继续支付")}</button>
                               <button className="btn btn-sm btn-danger" onClick={() => cancelOrder(o)} disabled={busy}>
                                 <XCircle size={12} /> {t("取消")}
                               </button>
                             </>
                           ) : null}
-                          <button className="btn btn-sm" onClick={() => setCurrent(o)}>{t("详情")}</button>
+                          <button className="btn btn-sm" onClick={() => router.push(`/pay/${o.orderNo}`)}>{t("详情")}</button>
                           {o.status === "paid" && !o.refundStatus ? (
                             <button className="btn btn-sm" onClick={() => { setRefundFor(o); setReason(""); }}>
                               <RotateCcw size={12} /> {t("退款")}
@@ -187,16 +186,6 @@ export default function OrdersPage() {
           </>
         )}
       </Card>
-
-      <PayModal
-        open={!!current}
-        order={current}
-        onClose={() => setCurrent(null)}
-        onPaid={() => {
-          void load();
-          void useAuthStore.getState().refresh();
-        }}
-      />
 
       <Modal
         open={!!refundFor}
