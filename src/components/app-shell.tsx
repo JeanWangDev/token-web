@@ -22,6 +22,7 @@ import {
   Moon,
   Palette,
   PanelLeft,
+  Plug,
   ReceiptText,
   RotateCcw,
   Sun,
@@ -38,7 +39,10 @@ import { usd } from "@/utils/format";
 import { Logo } from "@/components/brand";
 
 /** 侧边导航：按业务分组，全部平铺可见 */
-const NAV_GROUPS: { title: string; items: { href: string; key: string; icon: typeof Gauge }[] }[] = [
+const NAV_GROUPS: {
+  title: string;
+  adminOnly?: boolean;
+  items: { href: string; key: string; icon: typeof Gauge }[] }[] = [
   {
     title: "nav.group.overview",
     items: [{ href: "/dashboard", key: "nav.dashboard", icon: Gauge }],
@@ -73,6 +77,12 @@ const NAV_GROUPS: { title: string; items: { href: string; key: string; icon: typ
   {
     title: "nav.group.help",
     items: [{ href: "/docs", key: "nav.docs", icon: BookOpen }],
+  },
+  {
+    // 只有 admin 能看到：上游渠道与密钥管理
+    title: "nav.group.admin",
+    adminOnly: true,
+    items: [{ href: "/channels", key: "nav.channels", icon: Plug }],
   },
 ];
 
@@ -190,7 +200,9 @@ export function AppShell({ children }: { children: ReactNode }) {
   const initial = (user?.nickname || user?.email || "U").trim().charAt(0).toUpperCase();
   const isDark = mounted && theme === "dark";
   const isActive = (href: string) => path === href || path.startsWith(`${href}/`);
-  const current = NAV_FLAT.find((n) => isActive(n.href));
+  const navGroups = NAV_GROUPS.filter((g) => !g.adminOnly || user?.role === "admin");
+  const navFlat = navGroups.flatMap((g) => g.items);
+  const current = navFlat.find((n) => isActive(n.href));
 
   function toggleCollapsed() {
     const next = !collapsed;
@@ -204,7 +216,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   const navList = (
     <nav className="side-nav">
-      {NAV_GROUPS.map((group) => (
+      {navGroups.map((group) => (
         <div className="side-group" key={group.title}>
           <div className="side-group-title">{t(group.title)}</div>
           {group.items.map(({ href, key, icon: Icon }) => (
@@ -419,7 +431,7 @@ export function AppShell({ children }: { children: ReactNode }) {
                 <X size={15} />
               </button>
             </div>
-            {NAV_GROUPS.map((group) => (
+            {navGroups.map((group) => (
               <div key={`m-${group.title}`} className="side-group">
                 <div className="side-group-title">{t(group.title)}</div>
                 {group.items.map(({ href, key, icon: Icon }) => (

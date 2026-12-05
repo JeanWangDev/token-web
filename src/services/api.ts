@@ -74,6 +74,53 @@ export const CatalogApi = {
     ),
 };
 
+/* ───────── 上游渠道（管理员）───────── */
+export type UpstreamChannel = {
+  id: number;
+  name: string;
+  type: string;
+  baseUrl: string;
+  path?: string;
+  region?: string;
+  models?: string;
+  weight: number;
+  priority: number;
+  status: string;
+  healthScore: number;
+  keyMasked: string;
+  hasKey: boolean;
+  keyUpdatedAt?: string;
+  lastError?: string;
+  lastProbeMs?: number;
+};
+
+export type ChannelUpsert = {
+  name?: string;
+  type?: string;
+  baseUrl?: string;
+  path?: string;
+  region?: string;
+  models?: string;
+  weight?: number;
+  priority?: number;
+  status?: string;
+  apiKey?: string;
+};
+
+export const ChannelApi = {
+  list: () => api.request<{ items: UpstreamChannel[] }>("/api/admin/channels"),
+  create: (data: ChannelUpsert) =>
+    api.request<{ refreshed: boolean }>("/api/admin/channels", { method: "POST", data }),
+  update: (id: number, data: ChannelUpsert) =>
+    api.request<{ refreshed: boolean }>(`/api/admin/channels/${id}`, { method: "PUT", data }),
+  remove: (id: number) => api.request<null>(`/api/admin/channels/${id}`, { method: "DELETE" }),
+  probe: (id: number) =>
+    api.request<{ ok: boolean; status?: number; ms: number; error?: string; sample?: string; model?: string }>(
+      `/api/admin/channels/${id}/probe`,
+      { method: "POST" },
+    ),
+};
+
 /* ───────── 用量 ───────── */
 export const UsageApi = {
   summary: (days = 7) =>
