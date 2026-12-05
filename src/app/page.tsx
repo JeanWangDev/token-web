@@ -69,6 +69,7 @@ export default function LandingPage() {
   const { lang } = useI18n();
   const zh = lang === "zh";
   const [scrolled, setScrolled] = useState(false);
+  const [bulletin, setBulletin] = useState(true);
   const [tab, setTab] = useState<keyof typeof SNIPPETS>("curl");
   const [copied, setCopied] = useState(false);
   const [signed, setSigned] = useState(false);
@@ -175,7 +176,24 @@ export default function LandingPage() {
   ];
 
   return (
-    <div className="lp">
+    <div className="lp" data-bulletin={bulletin}>
+      {bulletin && (
+        <div className="lp-bulletin">
+          <span className="lp-bulletin-tag">NEW</span>
+          <b>{zh ? "DeepSeek V4.1 与通义 3.8 全系已上线" : "DeepSeek V4.1 & Qwen 3.8 are live"}</b>
+          <em>
+            {zh
+              ? "1M 上下文 · 思维链回传 · 缓存命中价 0.02 美元起"
+              : "1M context · reasoning traces · cache reads from $0.02"}
+          </em>
+          <Link href="/models" className="lp-bulletin-act">
+            {zh ? "看模型" : "See models"} <ArrowRight size={11} />
+          </Link>
+          <button className="lp-bulletin-x" onClick={() => setBulletin(false)} aria-label="close">
+            ×
+          </button>
+        </div>
+      )}
       <header className="lp-nav" data-solid={scrolled}>
         <div className="lp-wrap lp-nav-in">
           <Link href="/" className="lp-brand">
@@ -185,6 +203,7 @@ export default function LandingPage() {
           </Link>
           <nav>
             <a href="#why">{zh ? "为什么" : "Why"}</a>
+            <a href="#tokens">{zh ? "Token 能力" : "Tokens"}</a>
             <a href="#models">{zh ? "模型与价格" : "Models"}</a>
             <a href="#pricing">{zh ? "计价规则" : "Pricing"}</a>
             <a href="#start">{zh ? "接入" : "Get started"}</a>
@@ -284,6 +303,52 @@ export default function LandingPage() {
         </div>
       </section>
 
+      {/* 生态兼容带 */}
+      <section className="lp-eco" aria-label={zh ? "兼容生态" : "Ecosystem"}>
+        <span className="lp-eco-label">
+          {zh ? "原生兼容" : "Drop-in for"}
+          <i>1 行 base_url</i>
+        </span>
+        <div className="lp-eco-track">
+          <div className="lp-eco-row">
+            {[
+              "OpenAI SDK",
+              "Anthropic SDK",
+              "LangChain",
+              "LlamaIndex",
+              "Vercel AI SDK",
+              "Dify",
+              "FastGPT",
+              "Cherry Studio",
+              "Cursor",
+              "n8n",
+              "LobeChat",
+              "NextChat",
+            ]
+              .concat([
+                "OpenAI SDK",
+                "Anthropic SDK",
+                "LangChain",
+                "LlamaIndex",
+                "Vercel AI SDK",
+                "Dify",
+                "FastGPT",
+                "Cherry Studio",
+                "Cursor",
+                "n8n",
+                "LobeChat",
+                "NextChat",
+              ])
+              .map((x, i) => (
+                <span key={`${x}-${i}`} className="lp-eco-chip">
+                  <Plug size={11} />
+                  {x}
+                </span>
+              ))}
+          </div>
+        </div>
+      </section>
+
       {/* 数据带 */}
       <section className="lp-facts">
         <div className="lp-wrap lp-facts-in">
@@ -299,6 +364,126 @@ export default function LandingPage() {
               <span>{f.v}</span>
             </div>
           ))}
+        </div>
+      </section>
+
+      {/* Token 能力 */}
+      <section className="lp-sec lp-tokens" id="tokens">
+        <div className="lp-wrap">
+          <div className="lp-sec-head lp-split">
+            <div>
+              <span className="lp-kicker">{zh ? "Token 级能力" : "Token-level coverage"}</span>
+              <h2>{zh ? "能吃到哪些 token，一张表说清。" : "Every token type, spelled out."}</h2>
+              <p>
+                {zh
+                  ? "上下文、图片、思维链、缓存命中、工具调用、流式用量——每一种进账单的 token 都有独立单价和回传字段，不存在「按次收费」的糊涂账。"
+                  : "Context, images, reasoning, cache hits, tool calls, streaming usage — every billable token type has its own price and its own field. No per-call black box."}
+              </p>
+            </div>
+            <Link href="/models" className="lp-link">
+              {zh ? "看每种 token 的单价" : "Per-token pricing"} <ArrowUpRight size={13} />
+            </Link>
+          </div>
+
+          <div className="lp-tok-grid">
+            {[
+              {
+                k: "CONTEXT",
+                v: "1,048,576",
+                u: zh ? "tokens / 单次请求" : "tokens / request",
+                d: zh ? "单次最多 1M 上下文，整本标书、整仓代码一次喂进去" : "1M in one call — a full RFP or a whole repo",
+                bar: 100,
+              },
+              {
+                k: "VISION",
+                v: "IMG",
+                u: zh ? "图片输入" : "image input",
+                d: zh ? "截图、扫描件、图表直接进 prompt，按像素折算 token" : "Screenshots and charts go straight into the prompt",
+                bar: 72,
+              },
+              {
+                k: "REASONING",
+                v: "CoT",
+                u: zh ? "思维链单独回传" : "reasoning tokens",
+                d: zh ? "reasoning_content 与 reasoning_tokens 都在响应里，可关可留" : "reasoning_content and token counts returned separately",
+                bar: 86,
+              },
+              {
+                k: "CACHE",
+                v: `$${money(0.020445)}`,
+                u: zh ? "/1M 缓存读取" : "/1M cache read",
+                d: zh ? "同前缀 5 分钟内重复命中，费用约为输入的 1/8" : "Same prefix within 5 min bills at roughly 1/8 of input",
+                bar: 12,
+              },
+              {
+                k: "TOOLS",
+                v: "8",
+                u: zh ? "并行工具调用" : "parallel tool calls",
+                d: zh ? "function calling 全兼容，工具轮次的 token 逐轮记账" : "Function calling compatible; tool rounds billed per round",
+                bar: 64,
+              },
+              {
+                k: "STREAM",
+                v: "SSE",
+                u: zh ? "逐帧用量" : "per-frame usage",
+                d: zh ? "stream_options.include_usage，最后一帧给出精确 prompt / completion" : "include_usage returns exact prompt/completion in the last frame",
+                bar: 94,
+              },
+              {
+                k: "PROTOCOL",
+                v: "2×",
+                u: "/chat/completions · /messages",
+                d: zh ? "OpenAI 与 Anthropic 双协议，同一把密钥" : "OpenAI and Anthropic shapes on one key",
+                bar: 78,
+              },
+              {
+                k: "OUTPUT",
+                v: "JSON",
+                u: zh ? "结构化输出" : "structured output",
+                d: zh ? "JSON mode / schema 约束，解析失败率压到最低" : "JSON mode with schema constraints",
+                bar: 58,
+              },
+            ].map((t) => (
+              <article key={t.k} className="lp-tok">
+                <header>
+                  <span>{t.k}</span>
+                  <b>{t.v}</b>
+                  <i>{t.u}</i>
+                </header>
+                <div className="lp-tok-bar">
+                  <span style={{ width: `${t.bar}%` }} />
+                </div>
+                <p>{t.d}</p>
+              </article>
+            ))}
+          </div>
+
+          <div className="lp-tok-foot">
+            <div>
+              <b>{zh ? "思维链也计费，但你看得见" : "Reasoning is billed — and visible"}</b>
+              <p>
+                {zh
+                  ? "国产旗舰默认先输出思考过程，这部分 token 上游照收、我们照记。响应里 reasoning_tokens 与 text_tokens 分开给出，账单里也能查到，不会混进正文。"
+                  : "Domestic flagships emit a thinking trace first. Those tokens are billed by the vendor and recorded here — reasoning_tokens and text_tokens are reported separately."}
+              </p>
+            </div>
+            <div>
+              <b>{zh ? "估算只做兜底" : "Estimation is only a fallback"}</b>
+              <p>
+                {zh
+                  ? "正常链路一律以流式最后一帧的 usage 为准；只有上游不返回 usage 时才回退估算，并在账单标记 est=1。"
+                  : "Billing uses the usage frame from the stream. Only upstreams without usage fall back to estimation, flagged est=1."}
+              </p>
+            </div>
+            <div>
+              <b>{zh ? "失败不留账" : "No charge on failure"}</b>
+              <p>
+                {zh
+                  ? "我方 5xx、超时、上游重试都不重复计费；流式中断只按已回传的 token 结算。"
+                  : "Our 5xx, timeouts and upstream retries are never double-billed; a broken stream bills delivered tokens only."}
+              </p>
+            </div>
+          </div>
         </div>
       </section>
 
@@ -664,11 +849,11 @@ export default function LandingPage() {
         .lp-hero-grid { position: absolute; inset: 0; background-image: linear-gradient(rgba(255,255,255,.045) 1px, transparent 1px), linear-gradient(90deg, rgba(255,255,255,.045) 1px, transparent 1px); background-size: 64px 64px; -webkit-mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 78%); mask-image: radial-gradient(120% 90% at 50% 0%, #000 30%, transparent 78%); }
         .lp-hero-glow { position: absolute; width: 900px; height: 620px; right: -180px; top: -220px; background: radial-gradient(closest-side, rgba(15,185,160,.32), transparent 70%); }
         .lp-hero-in { position: relative; display: grid; grid-template-columns: minmax(0, 1.02fr) minmax(0, .98fr); gap: 56px; align-items: center; }
-        .lp-eyebrow { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 10.5px; letter-spacing: .14em; text-transform: uppercase; color: #7fd6c4; }
+        .lp-eyebrow { display: inline-flex; align-items: center; gap: 8px; font-family: var(--font-mono); font-size: 11.5px; letter-spacing: .14em; text-transform: uppercase; color: #7fd6c4; }
         .lp-eyebrow i { width: 5px; height: 5px; border-radius: 50%; background: #37e0bf; box-shadow: 0 0 0 4px rgba(55,224,191,.16); }
-        .lp-hero h1 { margin: 20px 0 22px; font-size: clamp(34px, 4.4vw, 60px); line-height: 1.08; letter-spacing: -.045em; font-weight: 650; color: #f4faf8; }
+        .lp-hero h1 { margin: 20px 0 24px; font-size: clamp(32px, 3.7vw, 54px); line-height: 1.08; letter-spacing: -.045em; font-weight: 650; color: #f4faf8; }
         .lp-hero h1 em { font-style: normal; color: #4fe0c0; }
-        .lp-hero p { max-width: 470px; font-size: 14px; line-height: 1.85; color: rgba(234,242,239,.72); }
+        .lp-hero p { max-width: 500px; font-size: 15px; line-height: 1.85; color: rgba(234,242,239,.72); }
         .lp-hero-act { display: flex; align-items: center; gap: 16px; margin-top: 30px; flex-wrap: wrap; }
         .lp-cta { display: inline-flex; align-items: center; gap: 8px; background: #37e0bf; color: #04231d; font-size: 13.5px; font-weight: 650; padding: 12px 18px; border-radius: 10px; text-decoration: none; transition: transform .2s var(--ease), background .2s; }
         .lp-cta:hover { background: #5aecd0; transform: translateY(-1px); }
@@ -696,14 +881,14 @@ export default function LandingPage() {
         .lp-facts-in b { display: block; font-family: var(--font-mono); font-size: 24px; font-weight: 600; letter-spacing: -.03em; color: #f2faf7; }
         .lp-facts-in span { display: block; margin-top: 5px; font-size: 10.5px; letter-spacing: .04em; color: rgba(234,242,239,.5); }
 
-        .lp-sec { padding: 92px 0; }
+        .lp-sec { padding: 92px 0; scroll-margin-top: 96px; }
         .lp-sec-alt { background: var(--card2); border-block: 1px solid var(--border); }
         .lp-sec-dark { background: var(--ink); color: #eaf2ef; }
         .lp-sec-head { max-width: 660px; }
         .lp-sec-head.lp-split { display: flex; align-items: flex-end; justify-content: space-between; gap: 24px; max-width: none; }
         .lp-kicker { display: inline-block; font-family: var(--font-mono); font-size: 10px; letter-spacing: .18em; text-transform: uppercase; color: var(--primary-text); }
         .lp-sec-dark .lp-kicker { color: #37e0bf; }
-        .lp-sec h2 { margin: 14px 0 12px; font-size: clamp(24px, 2.6vw, 34px); line-height: 1.18; letter-spacing: -.035em; font-weight: 640; }
+        .lp-sec h2 { margin: 14px 0 14px; font-size: clamp(26px, 2.9vw, 40px); line-height: 1.18; letter-spacing: -.035em; font-weight: 640; }
         .lp-sec-head p { font-size: 13.5px; line-height: 1.85; color: var(--muted); }
         .lp-sec-dark .lp-sec-head p { color: rgba(234,242,239,.62); }
         .lp-link { display: inline-flex; align-items: center; gap: 6px; font-size: 12.5px; color: var(--primary-text); text-decoration: none; white-space: nowrap; padding-bottom: 2px; border-bottom: 1px solid transparent; }
@@ -820,6 +1005,54 @@ export default function LandingPage() {
           .lp-tr > span:nth-child(2), .lp-tr > span:nth-child(6) { display: none; }
           .lp-example-r { grid-template-columns: 1fr; }
           .lp-footer-cols { gap: 32px; }
+        }
+        .lp-bulletin { position: fixed; inset: 0 0 auto; z-index: 70; height: 40px; display: flex; align-items: center; justify-content: center; gap: 12px; padding: 0 44px; background: linear-gradient(90deg, #07120f, #0d2b25 45%, #07120f); border-bottom: 1px solid rgba(55,224,191,.22); font-size: 12px; color: rgba(234,242,239,.78); }
+        .lp-bulletin-tag { font-family: var(--font-mono); font-size: 9px; letter-spacing: .16em; color: #04231d; background: #37e0bf; padding: 2px 6px; border-radius: 4px; }
+        .lp-bulletin b { color: #f1fbf8; font-weight: 600; }
+        .lp-bulletin em { font-style: normal; color: rgba(234,242,239,.55); }
+        .lp-bulletin-act { display: inline-flex; align-items: center; gap: 4px; color: #4fe0c0; text-decoration: none; font-size: 11.5px; }
+        .lp-bulletin-act:hover { color: #7cf0d6; }
+        .lp-bulletin-x { position: absolute; right: 14px; background: none; border: 0; color: rgba(234,242,239,.4); font-size: 16px; line-height: 1; cursor: pointer; }
+        .lp-bulletin-x:hover { color: #fff; }
+        .lp-nav { top: 0; }
+        .lp[data-bulletin="true"] .lp-nav { top: 40px; }
+        .lp[data-bulletin="true"] .lp-hero { padding-top: 188px; }
+
+        .lp-eco { display: flex; align-items: center; gap: 20px; padding: 0 0 0 24px; background: var(--ink); border-top: 1px solid rgba(255,255,255,.08); overflow: hidden; }
+        .lp-eco-label { display: flex; flex-direction: column; gap: 3px; flex-shrink: 0; font-family: var(--font-mono); font-size: 9.5px; letter-spacing: .16em; text-transform: uppercase; color: rgba(234,242,239,.4); padding: 16px 0; }
+        .lp-eco-label i { font-style: normal; letter-spacing: .04em; text-transform: none; color: #37e0bf; font-size: 10px; }
+        .lp-eco-track { flex: 1; overflow: hidden; -webkit-mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); mask-image: linear-gradient(90deg, transparent, #000 8%, #000 92%, transparent); }
+        .lp-eco-row { display: flex; gap: 10px; width: max-content; animation: lp-eco 42s linear infinite; }
+        .lp-eco:hover .lp-eco-row { animation-play-state: paused; }
+        .lp-eco-chip { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border: 1px solid rgba(255,255,255,.1); border-radius: 999px; font-size: 11.5px; color: rgba(234,242,239,.62); white-space: nowrap; }
+        .lp-eco-chip svg { color: #37e0bf; }
+        @keyframes lp-eco { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+        .lp-tokens { background: var(--card); }
+        .lp-tok-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-top: 38px; }
+        .lp-tok { padding: 20px 18px 18px; border: 1px solid var(--border); border-radius: 13px; background: var(--card2); transition: border-color .2s var(--ease), transform .2s var(--ease); }
+        .lp-tok:hover { border-color: var(--border-strong); transform: translateY(-2px); }
+        .lp-tok header { display: flex; flex-direction: column; gap: 5px; }
+        .lp-tok header span { font-family: var(--font-mono); font-size: 9.5px; letter-spacing: .16em; color: var(--primary-text); }
+        .lp-tok header b { font-family: var(--font-mono); font-size: 22px; font-weight: 600; letter-spacing: -.03em; color: var(--fg); }
+        .lp-tok header i { font-style: normal; font-size: 10.5px; color: var(--muted2); }
+        .lp-tok-bar { margin: 14px 0 12px; height: 3px; border-radius: 2px; background: var(--border); overflow: hidden; }
+        .lp-tok-bar span { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--primary), #37e0bf); }
+        .lp-tok p { font-size: 11.5px; line-height: 1.75; color: var(--muted); }
+        .lp-tok-foot { display: grid; grid-template-columns: repeat(3, 1fr); gap: 24px; margin-top: 26px; padding-top: 24px; border-top: 1px solid var(--border); }
+        .lp-tok-foot b { display: block; font-size: 12.5px; font-weight: 620; color: var(--fg); margin-bottom: 6px; }
+        .lp-tok-foot p { font-size: 11.5px; line-height: 1.8; color: var(--muted); }
+
+        @media (max-width: 1024px) {
+          .lp-tok-grid { grid-template-columns: repeat(2, 1fr); }
+          .lp-tok-foot { grid-template-columns: 1fr; gap: 16px; }
+          .lp-bulletin em { display: none; }
+          .lp-eco { padding-left: 16px; }
+        }
+        @media (max-width: 720px) {
+          .lp-tok-grid { grid-template-columns: 1fr; }
+          .lp-bulletin { gap: 8px; font-size: 11px; padding: 0 34px 0 12px; justify-content: flex-start; }
+          .lp[data-bulletin="true"] .lp-hero { padding-top: 160px; }
         }
       `}</style>
     </div>
