@@ -370,11 +370,38 @@ export const BILLING_RULES: Bi[] = [
   },
 ];
 
-export const VENDOR_MARK: Record<string, { glyph: string; tone: string }> = {
-  Alibaba: { glyph: "Q", tone: "qwen" },
-  DeepSeek: { glyph: "D", tone: "ds" },
+export const VENDOR_MARK: Record<string, { glyph: string; tone: string; logo?: string; brand?: string }> = {
+  Alibaba: { glyph: "Q", tone: "qwen", logo: "/logos/alibaba.svg", brand: "#FF6A00" },
+  DeepSeek: { glyph: "D", tone: "ds", logo: "/logos/deepseek.svg", brand: "#4D6BFE" },
   OpenAI: { glyph: "O", tone: "openai" },
   Anthropic: { glyph: "A", tone: "claude" },
   Google: { glyph: "G", tone: "gemini" },
   Meta: { glyph: "M", tone: "meta" },
 };
+
+/**
+ * 厂商官方标价（USD / 1M tokens，公开价目表口径）。
+ * 本站挂牌价按官方价约 8 折定价，列表与详情用它算折扣，保证「不高于官方、也不打价格战」。
+ */
+export const OFFICIAL_PRICE: Record<string, { input: number; output: number }> = {
+  "qwen4-max": { input: 1.76, output: 5.29 },
+  "qwen3.8-max": { input: 2.11, output: 6.34 },
+  "qwen3.8-flash": { input: 0.1409, output: 0.4754 },
+  "deepseek-v4-pro": { input: 1.65, output: 4.95 },
+  "deepseek-flash": { input: 0.375, output: 1.5 },
+};
+
+export function resolveOfficial(name: string) {
+  const p = resolveProfile(name);
+  if (p?.aliasOf) return OFFICIAL_PRICE[p.aliasOf] ?? null;
+  return OFFICIAL_PRICE[(name || "").toLowerCase()] ?? null;
+}
+
+/** 本站价相对官方价的折扣，返回「8 折」这种口径 */
+export function discountOf(name: string, inputPrice: number) {
+  const off = resolveOfficial(name);
+  if (!off || !off.input || !inputPrice) return null;
+  const d = (Number(inputPrice) / off.input) * 10;
+  if (!Number.isFinite(d) || d <= 0) return null;
+  return Math.round(d * 10) / 10;
+}

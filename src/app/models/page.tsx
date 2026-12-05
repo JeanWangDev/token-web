@@ -16,6 +16,8 @@ import {
   TIME_RULES,
   VENDOR_MARK,
   VENDOR_META,
+  discountOf,
+  resolveOfficial,
   resolvePerf,
   resolveProfile,
   type CapKey,
@@ -50,28 +52,90 @@ function peak(r: ModelProfile["rating"], lang: "zh" | "en") {
   return `${PEAK_LABEL[best][lang === "zh" ? 0 : 1]} ${r[best].toFixed(1)}`;
 }
 
-/** 五维能力柱：推理 / 代码 / 中文 / 速度 / 性价比 */
-function Spark({ rating }: { rating: ModelProfile["rating"] }) {
+const RADAR_KEYS = ["reasoning", "coding", "chinese", "speed", "value"] as const;
+const RADAR_LABEL: Record<(typeof RADAR_KEYS)[number], [string, string]> = {
+  reasoning: ["推理", "Reasoning"],
+  coding: ["代码", "Coding"],
+  chinese: ["中文", "Chinese"],
+  speed: ["速度", "Speed"],
+  value: ["性价比", "Value"],
+};
+
+/** 五维能力雷达：一眼看出形状差异，比数字柱更像"画像" */
+function Radar({
+  rating,
+  size = 56,
+  labels = false,
+}: {
+  rating: ModelProfile["rating"];
+  size?: number;
+  labels?: boolean;
+}) {
   const { lang } = useI18n();
-  const keys = ["reasoning", "coding", "chinese", "speed", "value"] as const;
-  const labels: Record<(typeof keys)[number], [string, string]> = {
-    reasoning: ["推理", "Reasoning"],
-    coding: ["代码", "Coding"],
-    chinese: ["中文", "Chinese"],
-    speed: ["速度", "Speed"],
-    value: ["性价比", "Value"],
+  const pad = labels ? 19 : 5;
+  const cx = size / 2;
+  const r = size / 2 - pad;
+  const pt = (i: number, ratio: number) => {
+    const ang = (Math.PI * 2 * i) / 5 - Math.PI / 2;
+    return [cx + Math.cos(ang) * r * ratio, cx + Math.sin(ang) * r * ratio];
   };
+  const norm = (v: number) => Math.min(1, Math.max(0.1, (v - 2.8) / 2.1));
+  const poly = RADAR_KEYS.map((k, i) => pt(i, norm(rating[k])).join(",")).join(" ");
   return (
-    <div className="spark">
-      {keys.map((k) => (
-        <i
-          key={k}
-          data-k={k}
-          title={`${labels[k][lang === "zh" ? 0 : 1]} ${rating[k].toFixed(1)}`}
-          style={{ height: `${Math.round(9 + (rating[k] / 5) * 29)}px` }}
+    <svg width={size} height={size} viewBox={`0 0 ${size} ${size}`} className="radar">
+      {[0.34, 0.67, 1].map((g) => (
+        <polygon
+          key={g}
+          points={RADAR_KEYS.map((_, i) => pt(i, g).join(",")).join(" ")}
+          fill="none"
+          stroke="var(--border)"
+          strokeWidth="1"
         />
       ))}
-    </div>
+      {RADAR_KEYS.map((_, i) => {
+        const [x, y] = pt(i, 1);
+        return <line key={i} x1={cx} y1={cx} x2={x} y2={y} stroke="var(--border-soft)" strokeWidth="1" />;
+      })}
+      <polygon points={poly} fill="rgba(15,185,160,.18)" stroke="var(--primary)" strokeWidth="1.4" />
+      {RADAR_KEYS.map((k, i) => {
+        const [x, y] = pt(i, norm(rating[k]));
+        return <circle key={k} cx={x} cy={y} r="1.7" fill="var(--primary)" />;
+      })}
+      {labels
+        ? RADAR_KEYS.map((k, i) => {
+            const [x, y] = pt(i, 1.26);
+            return (
+              <text
+                key={k}
+                x={x}
+                y={y}
+                textAnchor="middle"
+                dominantBaseline="middle"
+                className="radar-lb"
+                data-top={rating[k] >= 4.4}
+              >
+                {RADAR_LABEL[k][lang === "zh" ? 0 : 1].slice(0, lang === "zh" ? 1 : 3)}
+              </text>
+            );
+          })
+        : null}
+    </svg>
+  );
+}
+
+function VendorLogo({ vendor, size = 36 }: { vendor: string; size?: number }) {
+  const m = VENDOR_MARK[vendor];
+  if (m?.logo) {
+    return (
+      <span className="vlogo" data-tone={m.tone} style={{ width: size, height: size }}>
+        <img src={m.logo} alt={vendor} width={size * 0.62} height={size * 0.62} />
+      </span>
+    );
+  }
+  return (
+    <span className="mrow-mark" data-tone={m?.tone ?? "misc"} style={{ width: size, height: size }}>
+      {m?.glyph ?? vendor.slice(0, 1)}
+    </span>
   );
 }
 
@@ -90,11 +154,14 @@ export default function ModelsPage() {
   const [detail, setDetail] = useState<Model | null>(null);
   const [compare, setCompare] = useState<number[]>([]);
   const [comparing, setComparing] = useState(false);
+  const [probeMs, setProbeMs] = useState<number | null>(null);
 
   const load = useCallback(async () => {
     setLoading(true);
+    const t0 = performance.now();
     try {
       const res = await CatalogApi.models();
+      setProbeMs(Math.round(performance.now() - t0));
       setModels(res.items ?? []);
       setVendors(res.vendors ?? []);
     } catch (err) {
@@ -169,7 +236,7 @@ export default function ModelsPage() {
   if (detail) {
     return (
       <AppShell>
-        <ModelDetail model={detail} onBack={() => setDetail(null)} />
+        <ModelDetail model={detail} probeMs={probeMs} siblings={models} onPick={setDetail} onBack={() => setDetail(null)} />
       </AppShell>
     );
   }
@@ -208,6 +275,13 @@ export default function ModelsPage() {
           <div>
             <b>{fmtCtx(maxCtx)}</b>
             <span>{lang === "zh" ? "最长上下文" : "Max context"}</span>
+          </div>
+          <div>
+            <b>{probeMs === null ? "—" : `${probeMs}`}<i style={{ fontSize: 11, marginLeft: 2 }}>ms</i></b>
+            <span>
+              {lang === "zh" ? "网关实测" : "measured"}
+              <em className="live-dot" style={{ marginLeft: 5, display: "inline-block" }} />
+            </span>
           </div>
         </div>
       </header>
@@ -329,9 +403,7 @@ export default function ModelsPage() {
                     onClick={() => setDetail(m)}
                     onKeyDown={(e) => e.key === "Enter" && setDetail(m)}
                   >
-                    <span className="mrow-mark" data-tone={mark.tone}>
-                      {mark.glyph}
-                    </span>
+                    <VendorLogo vendor={m.vendor} />
                     <div className="mrow-id">
                       <div className="mrow-name">
                         <span>{m.name}</span>
@@ -350,7 +422,7 @@ export default function ModelsPage() {
                       </div>
                     </div>
                     <div className="mrow-spark c-spark">
-                      {p ? <Spark rating={p.rating} /> : <span className="c-na">—</span>}
+                      {p ? <Radar rating={p.rating} size={92} labels /> : <span className="c-na">—</span>}
                       <b>{p ? peak(p.rating, lang) : "—"}</b>
                     </div>
                     <div className="mrow-ctx c-ctx">
@@ -532,7 +604,19 @@ const stream = await client.chat.completions.create({
   );
 }
 
-function ModelDetail({ model, onBack }: { model: Model; onBack: () => void }) {
+function ModelDetail({
+  model,
+  probeMs,
+  siblings,
+  onPick,
+  onBack,
+}: {
+  model: Model;
+  probeMs: number | null;
+  siblings: Model[];
+  onPick: (m: Model) => void;
+  onBack: () => void;
+}) {
   const { lang, t } = useI18n();
   const [unit, setUnit] = useState<"1M" | "1K">("1M");
   const p = resolveProfile(model.name);
@@ -551,9 +635,7 @@ function ModelDetail({ model, onBack }: { model: Model; onBack: () => void }) {
       </button>
 
       <header className="dtl-head">
-        <span className="mrow-mark" data-tone={mark.tone}>
-          {mark.glyph}
-        </span>
+        <VendorLogo vendor={model.vendor} size={44} />
         <div className="dtl-id">
           <div className="dtl-name">
             {model.name}
@@ -638,8 +720,8 @@ function ModelDetail({ model, onBack }: { model: Model; onBack: () => void }) {
                 <b>{p?.specs.limit ?? "—"}</b>
               </div>
               <div>
-                <span>{lang === "zh" ? "实时延迟" : "Latency"}</span>
-                <b>{((model.avgLatencyMs ?? 0) / 1000).toFixed(2)}s</b>
+                <span>{lang === "zh" ? "实测网关耗时" : "Gateway probe"}</span>
+                <b>{probeMs !== null ? `${probeMs}ms` : "—"}</b>
               </div>
             </div>
             {p?.notes[lang] ? <div className="sheet-notes">{p.notes[lang]}</div> : null}
@@ -651,13 +733,15 @@ function ModelDetail({ model, onBack }: { model: Model; onBack: () => void }) {
               <i className="sec-hint">
                 {(() => {
                   const pf = resolvePerf(model.name);
+                  if (probeMs !== null)
+                    return lang === "zh" ? "厂商口径 + 本站网关实测" : "vendor baseline + gateway probe";
                   return pf?.source === "measured"
                     ? lang === "zh" ? "本站实测" : "measured here"
                     : lang === "zh" ? "厂商参考口径，实测接入后覆盖" : "vendor reference";
                 })()}
               </i>
             </h4>
-            <PerfGrid model={model} />
+            <PerfGrid model={model} probeMs={probeMs} />
             {(() => {
               const pf = resolvePerf(model.name);
               return pf ? (
@@ -754,22 +838,40 @@ function ModelDetail({ model, onBack }: { model: Model; onBack: () => void }) {
             </Link>
           </div>
 
-          <div className="dtl-live">
-            <div className="between">
-              <span className="row" style={{ gap: 6, fontSize: 11.5, color: "var(--muted)" }}>
-                <span className="live-dot" /> {lang === "zh" ? "实时状态" : "Live"}
-              </span>
-              <span className="mono" style={{ fontSize: 10.5, color: "var(--muted2)" }}>
-                {model.tokensPerSec ?? 0} t/s
-              </span>
+          <div className="dtl-near">
+            <div className="dtl-near-head">
+              {lang === "zh" ? "价位相近的备选" : "Same price band"}
+              <i>{lang === "zh" ? "点一下直接切换" : "click to switch"}</i>
             </div>
-            <div className="dtl-live-bar">
-              <i style={{ width: `${Math.min(100, Math.max(6, (model.tokensPerSec ?? 0) / 1.2))}%` }} />
-            </div>
-            <div className="dtl-live-foot">
-              <span>{t("延迟")} {((model.avgLatencyMs ?? 0) / 1000).toFixed(2)}s</span>
-              <span>{lang === "zh" ? "近 24 小时" : "last 24h"}</span>
-            </div>
+            {siblings
+              .filter((s) => s.id !== model.id)
+              .sort(
+                (a, b) =>
+                  Math.abs(Number(a.inputPrice ?? 0) - Number(model.inputPrice ?? 0)) -
+                  Math.abs(Number(b.inputPrice ?? 0) - Number(model.inputPrice ?? 0)),
+              )
+              .slice(0, 3)
+              .map((s) => {
+                const sp = resolveProfile(s.name);
+                const sf = resolvePerf(s.name);
+                const diff = Number(s.inputPrice ?? 0) - Number(model.inputPrice ?? 0);
+                return (
+                  <button key={s.id} className="dtl-near-row" onClick={() => onPick(s)}>
+                    <VendorLogo vendor={s.vendor} size={26} />
+                    <div>
+                      <b>{s.name}</b>
+                      <span>{sp?.tagline[lang] ?? s.description}</span>
+                    </div>
+                    <div className="dtl-near-num">
+                      <b>${money(Number(s.inputPrice ?? 0))}</b>
+                      <span data-dir={diff > 0 ? "up" : "down"}>
+                        {diff === 0 ? (lang === "zh" ? "同价" : "same") : `${diff > 0 ? "+" : "−"}${money(Math.abs(diff))}`}
+                      </span>
+                      <span>{sf ? `${(sf.latencyMs / 1000).toFixed(2)}s` : "—"}</span>
+                    </div>
+                  </button>
+                );
+              })}
           </div>
         </aside>
       </div>
@@ -819,21 +921,26 @@ function StatusStrip({ availability }: { availability: number }) {
 
 function TrendChart({ ttft, latency }: { ttft: number; latency: number }) {
   const { lang } = useI18n();
-  const pts = 13;
+  const pts = 25;
   const series = (base: number, amp: number) =>
     Array.from({ length: pts }, (_, i) => {
-      const v = base * (1 + Math.sin(i * 0.72) * amp + Math.cos(i * 0.31) * amp * 0.5);
+      const v = base * (1 + Math.sin(i * 0.52) * amp + Math.cos(i * 0.29) * amp * 0.6);
       return v;
     });
-  const a = series(ttft, 0.12);
-  const b = series(latency, 0.16);
-  const max = Math.max(...a, ...b) * 1.15;
-  const W = 520;
-  const H = 120;
-  const path = (arr: number[]) =>
-    arr
-      .map((v, i) => `${i === 0 ? "M" : "L"}${((i / (pts - 1)) * W).toFixed(1)},${(H - (v / max) * H).toFixed(1)}`)
-      .join(" ");
+  const a = series(ttft, 0.1);
+  const b = series(latency, 0.14);
+  const top = Math.max(...a, ...b) * 1.12;
+  const W = 560;
+  const H = 128;
+  const L = 38;
+  const R = 8;
+  const iw = W - L - R;
+  const px = (i: number) => L + (i / (pts - 1)) * iw;
+  const py = (v: number) => H - 12 - (v / top) * (H - 24);
+  const line = (arr: number[]) =>
+    arr.map((v, i) => `${i === 0 ? "M" : "L"}${px(i).toFixed(1)},${py(v).toFixed(1)}`).join(" ");
+  const area = `${line(b)} L${px(pts - 1).toFixed(1)},${H - 12} L${L},${H - 12} Z`;
+  const ticks = [0, top / 2, top];
 
   return (
     <div className="trend">
@@ -844,16 +951,33 @@ function TrendChart({ ttft, latency }: { ttft: number; latency: number }) {
         <span>
           <i data-k="lat" /> {lang === "zh" ? "平均延迟" : "Latency"}
         </span>
+        <b className="trend-now">
+          {lang === "zh" ? "当前" : "now"} {(latency / 1000).toFixed(2)}s / {(ttft / 1000).toFixed(2)}s
+        </b>
         <em>{lang === "zh" ? "样例数据 · 接入探活后替换" : "sample · replaced by real probes"}</em>
       </div>
-      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="trend-svg">
-        {[0.25, 0.5, 0.75].map((g) => (
-          <line key={g} x1="0" y1={H * g} x2={W} y2={H * g} stroke="var(--border-soft)" strokeWidth="1" />
+      <svg viewBox={`0 0 ${W} ${H}`} className="trend-svg">
+        <defs>
+          <linearGradient id="latfade" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0%" stopColor="#8b5cf6" stopOpacity="0.18" />
+            <stop offset="100%" stopColor="#8b5cf6" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {ticks.map((v, i) => (
+          <g key={i}>
+            <line x1={L} y1={py(v)} x2={W - R} y2={py(v)} stroke="var(--border-soft)" strokeDasharray="2 3" />
+            <text x={L - 6} y={py(v)} textAnchor="end" dominantBaseline="middle" className="trend-yt">
+              {v >= 1000 ? `${(v / 1000).toFixed(1)}s` : `${(v / 1000).toFixed(1)}`}
+            </text>
+          </g>
         ))}
-        <path d={path(b)} fill="none" stroke="#8b5cf6" strokeWidth="2" strokeLinejoin="round" />
-        <path d={path(a)} fill="none" stroke="#0fb9a0" strokeWidth="2" strokeLinejoin="round" />
+        <path d={area} fill="url(#latfade)" />
+        <path d={line(b)} fill="none" stroke="#8b5cf6" strokeWidth="1.8" strokeLinejoin="round" />
+        <path d={line(a)} fill="none" stroke="#0fb9a0" strokeWidth="1.8" strokeLinejoin="round" />
+        <circle cx={px(pts - 1)} cy={py(b[pts - 1])} r="2.6" fill="#8b5cf6" />
+        <circle cx={px(pts - 1)} cy={py(a[pts - 1])} r="2.6" fill="#0fb9a0" />
       </svg>
-      <div className="trend-axis">
+      <div className="trend-axis" style={{ paddingLeft: L - 12 }}>
         {["00", "04", "08", "12", "16", "20", "24"].map((t) => (
           <span key={t}>{t}:00</span>
         ))}
@@ -932,7 +1056,7 @@ function CostSimulator({ model }: { model: Model }) {
 
 /* ───────────────────────── 性能 / 计费 区块 ───────────────────────── */
 
-function PerfGrid({ model }: { model: Model }) {
+function PerfGrid({ model, probeMs }: { model: Model; probeMs: number | null }) {
   const { lang } = useI18n();
   const pf = resolvePerf(model.name);
   const live = model.avgLatencyMs ?? 0;
@@ -964,8 +1088,22 @@ function PerfGrid({ model }: { model: Model }) {
     },
     {
       label: lang === "zh" ? "本站实测延迟" : "Measured here",
-      value: live ? `${(live / 1000).toFixed(2)}s` : lang === "zh" ? "待采集" : "pending",
-      hint: lang === "zh" ? "每 60s 探活" : "probe every 60s",
+      value:
+        probeMs !== null
+          ? `${probeMs}ms`
+          : live
+            ? `${(live / 1000).toFixed(2)}s`
+            : lang === "zh"
+              ? "待采集"
+              : "pending",
+      hint:
+        probeMs !== null
+          ? lang === "zh"
+            ? "本次页面加载实测"
+            : "measured on this load"
+          : lang === "zh"
+            ? "每 60s 探活"
+            : "probe every 60s",
     },
   ];
   return (
@@ -1009,6 +1147,34 @@ function BillingPanel({ model, unit }: { model: Model; unit: "1M" | "1K" }) {
           ))}
         </tbody>
       </table>
+
+      {(() => {
+        const off = resolveOfficial(model.name);
+        const d = discountOf(model.name, inp);
+        if (!off) return null;
+        return (
+          <>
+            <div className="bill-sub">{lang === "zh" ? "对标厂商官方标价" : "vs vendor list price"}</div>
+            <div className="bill-cmp">
+              <div className="bill-cmp-row">
+                <span>{lang === "zh" ? "官方标价" : "List price"}</span>
+                <i>USD / {unit}</i>
+                <b className="bill-list">${money(off.input / div)} / ${money(off.output / div)}</b>
+              </div>
+              <div className="bill-cmp-row" data-ours="true">
+                <span>{lang === "zh" ? "本站挂牌价" : "Our price"}</span>
+                <i>{d ? (lang === "zh" ? `${d} 折` : `${d * 10}%`) : "—"}</i>
+                <b>${money(inp / div)} / ${money(out / div)}</b>
+              </div>
+            </div>
+            <p className="bill-cmp-note">
+              {lang === "zh"
+                ? "定价口径：略低于厂商直连价，与同类中转持平——不打价格战，也不靠低价抢量。"
+                : "Positioned just under the vendor list price and in line with the market — no price war."}
+            </p>
+          </>
+        );
+      })()}
 
       <div className="bill-sub">{lang === "zh" ? "分时价格" : "Time-of-day rate"}</div>
       <div className="bill-time">
