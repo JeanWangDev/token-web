@@ -31,7 +31,8 @@ export default function BillingPage() {
   const [busy, setBusy] = useState(false);
   const toast = useToast();
 
-  const rate = meta?.rate ?? 7.1;
+  const rate = meta?.rate ?? 7;
+  const rateText = Number.isInteger(rate) ? String(rate) : rate.toFixed(2);
 
   const load = useCallback(async () => {
     try {
@@ -128,7 +129,7 @@ export default function BillingPage() {
           </button>
         ))}
         <span style={{ marginLeft: "auto", fontSize: 12.5, color: "var(--muted2)" }}>
-          {t("汇率 1 USD = ¥{r}", { r: rate.toFixed(2) })}
+          {t("汇率 1 USD = ¥{r}", { r: rateText })}
         </span>
       </div>
 
@@ -195,36 +196,62 @@ export default function BillingPage() {
           </div>
         )
       ) : (
-        <Card style={{ marginBottom: 24 }}>
-          <div className="row" style={{ gap: 10, flexWrap: "wrap", marginBottom: 14 }}>
-            {QUICK_AMOUNTS.map((v) => (
-              <button
-                key={v}
-                className={`btn ${Number(custom) === v ? "btn-primary" : ""}`}
-                onClick={() => setCustom(String(v))}
-              >
-                ¥{v}
-              </button>
-            ))}
+        <Card className="amount-card">
+          <div className="amount-main">
+            <div className="card-head" style={{ padding: 0, marginBottom: 14 }}>
+              <h2 className="card-title">{t("自定义金额")}</h2>
+              <span className="chip">{t("按需充值")}</span>
+            </div>
+
+            <div className="amount-quick">
+              {QUICK_AMOUNTS.map((v) => (
+                <button
+                  key={v}
+                  className={`amount-chip ${Number(custom) === v ? "is-on" : ""}`}
+                  onClick={() => setCustom(String(v))}
+                >
+                  ¥{v}
+                </button>
+              ))}
+            </div>
+
+            <div style={{ marginTop: 16 }}>
+              <label className="label">{t("充值金额（元）")}</label>
+              <div className="amount-input">
+                <span>¥</span>
+                <input
+                  type="number"
+                  min={meta?.minAmountCny ?? 1}
+                  max={meta?.maxAmountCny ?? 50000}
+                  value={custom}
+                  onChange={(e) => setCustom(e.target.value)}
+                  placeholder="1 ~ 50000"
+                />
+              </div>
+              <div style={{ fontSize: 11.5, color: "var(--muted2)", marginTop: 8 }}>
+                {t("单笔 ¥{a} 起，上限 ¥{b}", {
+                  a: meta?.minAmountCny ?? 1,
+                  b: meta?.maxAmountCny ?? 50000,
+                })}
+              </div>
+            </div>
           </div>
-          <label className="label">{t("充值金额（元）")}</label>
-          <input
-            className="input"
-            type="number"
-            min={meta?.minAmountCny ?? 1}
-            max={meta?.maxAmountCny ?? 50000}
-            value={custom}
-            onChange={(e) => setCustom(e.target.value)}
-            placeholder={t("输入 1 ~ 50000 之间的金额")}
-          />
-          <div className="between" style={{ marginTop: 12, fontSize: 13 }}>
-            <span style={{ color: "var(--muted)" }}>{t("预计到账额度")}</span>
-            <span className="num" style={{ fontWeight: 700, color: "var(--primary-text)" }}>
+
+          <div className="amount-side">
+            <div style={{ fontSize: 12, color: "var(--muted2)" }}>{t("预计到账额度")}</div>
+            <div className="num" style={{ fontSize: 30, fontWeight: 760, letterSpacing: "-0.02em", lineHeight: 1.2, marginTop: 2 }}>
               {usd(creditPreview, 2)}
-            </span>
-          </div>
-          <div style={{ fontSize: 11.5, color: "var(--muted2)", marginTop: 4 }}>
-            {t("单笔 ¥{a} 起，按 ¥{b}/USD 折算", { a: meta?.minAmountCny ?? 1, b: rate.toFixed(2) })}
+            </div>
+            <div style={{ marginTop: 12, display: "grid", gap: 6, fontSize: 12.5 }}>
+              <div className="between">
+                <span style={{ color: "var(--muted2)" }}>{t("折算汇率")}</span>
+                <span className="num" style={{ color: "var(--muted)" }}>1 USD = ¥{rateText}</span>
+              </div>
+              <div className="between">
+                <span style={{ color: "var(--muted2)" }}>{t("到账方式")}</span>
+                <span style={{ color: "var(--muted)" }}>{t("支付成功后即时到账")}</span>
+              </div>
+            </div>
           </div>
         </Card>
       )}
@@ -315,7 +342,7 @@ export default function BillingPage() {
             </div>
             <div className="between">
               <span style={{ color: "var(--muted2)" }}>{t("折算汇率")}</span>
-              <span className="num" style={{ color: "var(--muted)" }}>1 USD = ¥{rate.toFixed(2)}</span>
+              <span className="num" style={{ color: "var(--muted)" }}>1 USD = ¥{rateText}</span>
             </div>
           </div>
 
