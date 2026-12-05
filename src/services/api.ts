@@ -179,10 +179,10 @@ export const PayApi = {
   detail: (orderNo: string) => api.request<PayOrderInfo>(`/api/pay/orders/${orderNo}`),
   check: (orderNo: string) =>
     api.request<PayOrderInfo>(`/api/pay/orders/${orderNo}/check`, { method: "POST" }),
-  claim: (orderNo: string, txHash: string) =>
-    api.request<{ orderNo: string; status: string; message: string }>(
-      `/api/pay/orders/${orderNo}/claim`,
-      { method: "POST", data: { txHash } },
+  cancel: (orderNo: string) =>
+    api.request<{ orderNo: string; status: string; duplicated: boolean }>(
+      `/api/pay/orders/${orderNo}/cancel`,
+      { method: "POST" },
     ),
   refund: (orderNo: string, reason: string) =>
     api.request<{
@@ -192,8 +192,33 @@ export const PayApi = {
       balance: number;
       message: string;
     }>(`/api/pay/orders/${orderNo}/refund`, { method: "POST", data: { reason } }),
-  mockSuccess: (orderNo: string) =>
-    api.request<PayOrderInfo>(`/api/pay/mock/${orderNo}/success`, { method: "POST" }),
+};
+
+/* ───────── 管理端订单 ───────── */
+export const AdminOrderApi = {
+  list: (params: { status?: string; q?: string; page?: number; size?: number } = {}) => {
+    const qs = new URLSearchParams();
+    if (params.status && params.status !== "all") qs.set("status", params.status);
+    if (params.q) qs.set("q", params.q);
+    qs.set("page", String(params.page ?? 1));
+    qs.set("size", String(params.size ?? 20));
+    return api.request<{
+      items: PayOrderInfo[];
+      total: number;
+      page: number;
+      size: number;
+    }>(`/api/pay/admin/orders?${qs.toString()}`);
+  },
+  close: (orderNo: string) =>
+    api.request<{ orderNo: string; closed: boolean; status: string }>(
+      `/api/pay/admin/orders/${orderNo}/close`,
+      { method: "POST" },
+    ),
+  confirm: (orderNo: string) =>
+    api.request<{ orderNo: string; status: string; duplicated: boolean }>(
+      `/api/pay/admin/orders/${orderNo}/confirm`,
+      { method: "POST" },
+    ),
 };
 
 /* ───────── 个人资料 ───────── */

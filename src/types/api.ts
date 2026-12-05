@@ -175,8 +175,6 @@ export interface PayMeta {
   rate: number;
   minAmountCny: number;
   maxAmountCny: number;
-  usdtAddress?: string | null;
-  usdtNetwork: string;
   orderTtlMinutes: number;
 }
 

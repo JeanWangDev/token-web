@@ -16,8 +16,6 @@ const QUICK_AMOUNTS = [50, 100, 300, 500];
 
 const CHANNEL_ICON: Record<string, string> = {
   aggpay: "微/支",
-  usdt: "₮",
-  mock: "TEST",
 };
 
 export default function BillingPage() {
@@ -28,7 +26,7 @@ export default function BillingPage() {
   const [mode, setMode] = useState<"package" | "custom">("package");
   const [picked, setPicked] = useState<RechargePackage | null>(null);
   const [custom, setCustom] = useState("100");
-  const [channel, setChannel] = useState("mock");
+  const [channel, setChannel] = useState("aggpay");
   const [payMethod, setPayMethod] = useState("wechat");
   const [busy, setBusy] = useState(false);
   const [current, setCurrent] = useState<PayOrderInfo | null>(null);
@@ -74,8 +72,18 @@ export default function BillingPage() {
       toast("请选择套餐或填写充值金额", "err");
       return;
     }
+    const min = meta?.minAmountCny ?? 1;
+    const max = meta?.maxAmountCny ?? 50000;
+    if (amountPreview < min) {
+      toast(`单笔最低充值 ¥${min}`, "err");
+      return;
+    }
+    if (amountPreview > max) {
+      toast(`单笔最高充值 ¥${max}，超出可联系客服走对公转账`, "err");
+      return;
+    }
     if (!meta?.methods?.find((m) => m.channel === channel)?.enabled) {
-      toast("所选支付方式暂未开通", "err");
+      toast(t("支付通道暂不可用，请联系客服"), "err");
       return;
     }
     setBusy(true);

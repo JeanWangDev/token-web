@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { RefreshCw, RotateCcw, Search } from "lucide-react";
+import { RefreshCw, RotateCcw, Search, XCircle } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { PayModal } from "@/components/pay-modal";
 import { Card, Empty, Modal, PageHeader, Pager, Segmented, useToast } from "@/components/ui";
@@ -14,7 +14,6 @@ import { useI18n } from "@/lib/i18n";
 const STATUS_LABEL: Record<string, string> = {
   paid: "已支付",
   pending: "待支付",
-  reviewing: "待核销",
   closed: "已关闭",
   refunded: "已退款",
   refund_reviewing: "退款中",
@@ -70,6 +69,21 @@ export default function OrdersPage() {
   );
 
   const paged = filtered.slice((page - 1) * size, page * size);
+
+  const cancelOrder = async (o: PayOrderInfo) => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      await PayApi.cancel(o.orderNo);
+      toast(t("订单已取消"), "ok");
+      if (current?.orderNo === o.orderNo) setCurrent(null);
+      void load();
+    } catch (err) {
+      toast(err instanceof Error ? err.message : t("取消失败"), "err");
+    } finally {
+      setBusy(false);
+    }
+  };
 
   const submitRefund = async () => {
     if (!refundFor) return;
@@ -139,7 +153,7 @@ export default function OrdersPage() {
                       <td>{o.packageName}</td>
                       <td className="num">¥{o.amountCny.toFixed(2)}</td>
                       <td className="num">{usdCost(o.creditUsd)}</td>
-                      <td><span className="chip">{o.channel === "usdt" ? "USDT" : o.channel === "aggpay" ? (o.payMethod === "alipay" ? t("支付宝") : t("微信")) : t("模拟")}</span></td>
+                      <td><span className="chip">{o.payMethod === "alipay" ? t("支付宝") : t("微信")}</span></td>
                       <td>
                         <span className={`chip ${STATUS_TONE[o.status] ?? ""}`}>
                           {t(STATUS_LABEL[o.status] ?? o.status)}
@@ -148,8 +162,13 @@ export default function OrdersPage() {
                       <td style={{ fontSize: 12.5, color: "var(--muted2)" }}>{dateTime(o.createdAt)}</td>
                       <td style={{ textAlign: "right" }}>
                         <div className="row" style={{ gap: 6, justifyContent: "flex-end" }}>
-                          {o.status === "pending" || o.status === "reviewing" ? (
-                            <button className="btn btn-sm btn-primary" onClick={() => setCurrent(o)}>{t("继续支付")}</button>
+                          {o.status === "pending" ? (
+                            <>
+                              <button className="btn btn-sm btn-primary" onClick={() => setCurrent(o)}>{t("继续支付")}</button>
+                              <button className="btn btn-sm btn-danger" onClick={() => cancelOrder(o)} disabled={busy}>
+                                <XCircle size={12} /> {t("取消")}
+                              </button>
+                            </>
                           ) : null}
                           <button className="btn btn-sm" onClick={() => setCurrent(o)}>{t("详情")}</button>
                           {o.status === "paid" && !o.refundStatus ? (

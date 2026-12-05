@@ -82,7 +82,10 @@ const NAV_GROUPS: {
     // 只有 admin 能看到：上游渠道与密钥管理
     title: "nav.group.admin",
     adminOnly: true,
-    items: [{ href: "/channels", key: "nav.channels", icon: Plug }],
+    items: [
+      { href: "/admin-orders", key: "nav.adminOrders", icon: ReceiptText },
+      { href: "/channels", key: "nav.channels", icon: Plug },
+    ],
   },
 ];
 

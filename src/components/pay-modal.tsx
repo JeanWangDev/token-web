@@ -10,7 +10,6 @@ import { usd } from "@/utils/format";
 
 const STATUS_TEXT: Record<string, string> = {
   pending: "等待支付",
-  reviewing: "等待核销",
   paid: "支付成功",
   closed: "订单已关闭",
   refunded: "已退款",
@@ -22,7 +21,7 @@ function clock(seconds: number) {
 }
 
 /**
- * 收银台：二维码 + 倒计时 + 自动查单 + USDT 凭证提交。
+ * 收银台：二维码 + 倒计时 + 自动查单。
  * 支付结果不依赖前端判断，所有「成功」都来自后端 settle 之后的订单状态。
  */
 export function PayModal({
@@ -38,7 +37,6 @@ export function PayModal({
 }) {
   const [current, setCurrent] = useState<PayOrderInfo | null>(order);
   const [left, setLeft] = useState(0);
-  const [txHash, setTxHash] = useState("");
   const [busy, setBusy] = useState(false);
   const [checking, setChecking] = useState(false);
   const notified = useRef<string | null>(null);
@@ -46,7 +44,6 @@ export function PayModal({
 
   useEffect(() => {
     setCurrent(order);
-    setTxHash("");
     notified.current = null;
     setLeft(order?.expiresIn ?? 0);
   }, [order]);
@@ -119,38 +116,6 @@ export function PayModal({
     }
   };
 
-  const submitTx = async () => {
-    if (!current) return;
-    if (txHash.trim().length < 16) {
-      toast("请填写完整的交易哈希", "err");
-      return;
-    }
-    setBusy(true);
-    try {
-      await PayApi.claim(current.orderNo, txHash.trim());
-      const next = await PayApi.detail(current.orderNo);
-      setCurrent(next);
-      toast("凭证已提交，核销后自动到账", "ok");
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "提交失败", "err");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const mockPay = async () => {
-    if (!current) return;
-    setBusy(true);
-    try {
-      const next = await PayApi.mockSuccess(current.orderNo);
-      finish(next);
-    } catch (err) {
-      toast(err instanceof Error ? err.message : "模拟支付失败", "err");
-    } finally {
-      setBusy(false);
-    }
-  };
-
   if (!current) return null;
   const qrValue = current.qrContent || current.payUrl || "";
 
@@ -200,94 +165,64 @@ export function PayModal({
             </div>
           </div>
 
-          {reviewing ? (
-            <div style={{ padding: "20px 16px", borderRadius: 12, background: "var(--orange-soft)", textAlign: "center" }}>
-              <Loader2 size={22} className="spin" style={{ color: "var(--orange)" }} />
-              <div style={{ marginTop: 10, fontSize: 14, fontWeight: 600 }}>凭证已提交，等待核销</div>
-              <div style={{ marginTop: 4, fontSize: 12.5, color: "var(--muted)" }}>
-                链上确认后余额自动到账，通常 10 分钟内完成
-              </div>
-            </div>
-          ) : (
-            <>
+          <div
+            style={{
+              padding: 16,
+              borderRadius: 14,
+              background: "#fff",
+              border: "1px solid var(--border)",
+              display: "grid",
+              placeItems: "center",
+              margin: "0 auto 12px",
+              width: "fit-content",
+            }}
+          >
+            {qrValue ? (
+              <QRCodeSVG value={qrValue} size={172} level="M" marginSize={0} />
+            ) : (
               <div
                 style={{
-                  padding: 16, borderRadius: 14, background: "#fff",
-                  border: "1px solid var(--border)", display: "grid", placeItems: "center",
-                  margin: "0 auto 12px", width: "fit-content",
+                  width: 172,
+                  height: 172,
+                  display: "grid",
+                  placeItems: "center",
+                  fontSize: 12.5,
+                  color: "var(--muted2)",
                 }}
               >
-                {qrValue ? (
-                  <QRCodeSVG value={qrValue} size={172} level="M" marginSize={0} />
-                ) : (
-                  <div style={{ width: 172, height: 172, display: "grid", placeItems: "center", fontSize: 12.5, color: "var(--muted2)" }}>
-                    未获取到支付信息
-                  </div>
-                )}
+                未获取到支付信息
               </div>
+            )}
+          </div>
 
-              <div style={{ textAlign: "center", fontSize: 12.5, color: "var(--muted)", marginBottom: 12 }}>
-                {current.channel === "mock"
-                  ? "联调环境：点击下方按钮模拟支付成功"
-                  : current.channel === "usdt"
-                    ? `请向下方 ${current.channel === "usdt" ? "USDT" : ""} 地址转入 ${current.amountUsdt.toFixed(2)} USDT（等值 ¥${current.amountCny.toFixed(2)}）`
-                    : "使用微信或支付宝扫码，支付后自动到账"}
-              </div>
+          <div style={{ textAlign: "center", fontSize: 12.5, color: "var(--muted)", marginBottom: 12 }}>
+            使用微信或支付宝扫码，支付后自动到账
+          </div>
 
-              {current.channel === "usdt" ? (
-                <div style={{ padding: 12, borderRadius: 12, background: "var(--card2)", marginBottom: 12 }}>
-                  <div className="between" style={{ marginBottom: 8 }}>
-                    <span style={{ fontSize: 12, color: "var(--muted2)" }}>收款地址</span>
-                    <button className="btn btn-sm" onClick={() => copy(current.qrContent ?? "", "地址")}>
-                      <Copy size={12} /> 复制
-                    </button>
-                  </div>
-                  <div className="mono" style={{ fontSize: 12, wordBreak: "break-all", lineHeight: 1.6 }}>
-                    {current.qrContent}
-                  </div>
-                  <div className="between" style={{ marginTop: 10 }}>
-                    <span style={{ fontSize: 12, color: "var(--muted2)" }}>应付金额</span>
-                    <button className="btn btn-sm" onClick={() => copy(current.amountUsdt.toFixed(2), "金额")}>
-                      <Copy size={12} /> {current.amountUsdt.toFixed(2)} USDT
-                    </button>
-                  </div>
-                </div>
-              ) : null}
-
-              {current.channel === "usdt" ? (
-                <div style={{ marginBottom: 12 }}>
-                  <label className="label">提交交易哈希</label>
-                  <input
-                    className="input"
-                    placeholder="粘贴 TxID，核销后自动到账"
-                    value={txHash}
-                    onChange={(e) => setTxHash(e.target.value)}
-                  />
-                  <button className="btn btn-primary" style={{ width: "100%", marginTop: 8 }} onClick={submitTx} disabled={busy}>
-                    {busy ? "提交中…" : "我已转账，提交凭证"}
-                  </button>
-                </div>
-              ) : null}
-
-              <div className="between" style={{ fontSize: 12, color: "var(--muted2)", marginBottom: 4 }}>
-                <span>订单号 {current.orderNo}</span>
-                <span style={{ color: expired ? "var(--red)" : undefined }}>
-                  {expired ? "已过期" : `剩余 ${clock(left)}`}
-                </span>
-              </div>
-            </>
-          )}
+          <div className="between" style={{ fontSize: 12, color: "var(--muted2)", marginBottom: 4 }}>
+            <span>订单号 {current.orderNo}</span>
+            <span style={{ color: expired ? "var(--red)" : undefined }}>
+              {expired ? "已过期" : `剩余 ${clock(left)}`}
+            </span>
+          </div>
 
           <div className="row" style={{ gap: 8, marginTop: 14 }}>
-            <button className="btn" style={{ flex: 1 }} onClick={() => check(false)} disabled={checking || current.status !== "pending"}>
+            <button
+              className="btn"
+              style={{ flex: 1 }}
+              onClick={() => check(false)}
+              disabled={checking || current.status !== "pending"}
+            >
               {checking ? <Loader2 size={14} className="spin" /> : <RefreshCw size={14} />} 我已支付，检测
             </button>
-            {current.channel === "mock" ? (
-              <button className="btn btn-primary" style={{ flex: 1 }} onClick={mockPay} disabled={busy}>
-                模拟支付成功
-              </button>
-            ) : current.payUrl ? (
-              <a className="btn btn-primary" style={{ flex: 1, justifyContent: "center" }} href={current.payUrl} target="_blank" rel="noreferrer">
+            {current.payUrl ? (
+              <a
+                className="btn btn-primary"
+                style={{ flex: 1, justifyContent: "center" }}
+                href={current.payUrl}
+                target="_blank"
+                rel="noreferrer"
+              >
                 <ExternalLink size={14} /> 打开支付页
               </a>
             ) : null}
