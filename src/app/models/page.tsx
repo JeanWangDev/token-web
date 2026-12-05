@@ -566,6 +566,7 @@ function ModelDetail({ model, onBack }: { model: Model; onBack: () => void }) {
           </div>
         </div>
         <div className="dtl-headcaps">
+          <EndpointChips />
           {(p?.caps ?? []).map((c) => (
             <span key={c}>{CAP_META[c][lang]}</span>
           ))}
@@ -657,6 +658,15 @@ function ModelDetail({ model, onBack }: { model: Model; onBack: () => void }) {
               </i>
             </h4>
             <PerfGrid model={model} />
+            {(() => {
+              const pf = resolvePerf(model.name);
+              return pf ? (
+                <>
+                  <StatusStrip availability={pf.availability} />
+                  <TrendChart ttft={pf.ttftMs} latency={pf.latencyMs} />
+                </>
+              ) : null;
+            })()}
           </section>
 
           <section className="sheet-sec">
@@ -665,6 +675,10 @@ function ModelDetail({ model, onBack }: { model: Model; onBack: () => void }) {
               <i className="sec-hint">{lang === "zh" ? "按调用开始时刻判定时段" : "rate decided at request start"}</i>
             </h4>
             <BillingPanel model={model} unit={unit} />
+            <div className="bill-sub" style={{ borderTop: 0, paddingLeft: 0 }}>
+              {lang === "zh" ? "费用模拟" : "Cost simulator"}
+            </div>
+            <CostSimulator model={model} />
           </section>
 
           <section className="sheet-sec">
@@ -766,6 +780,156 @@ function ModelDetail({ model, onBack }: { model: Model; onBack: () => void }) {
 /* ───────────────────────────── 对比（页内视图） ───────────────────────────── */
 
 
+
+/* ───────────────────────── 端点 / 可用性色带 / 趋势 ───────────────────────── */
+
+const ENDPOINTS = ["openai", "openai-response", "anthropic"];
+
+function EndpointChips() {
+  return (
+    <div className="ep-chips">
+      {ENDPOINTS.map((e) => (
+        <span key={e}>{e}</span>
+      ))}
+    </div>
+  );
+}
+
+/** 48 格 = 24h，每格 30 分钟；demo 期用确定性函数保证不闪 */
+function StatusStrip({ availability }: { availability: number }) {
+  const { lang } = useI18n();
+  const cells = Array.from({ length: 48 }, (_, i) => {
+    const x = Math.sin(i * 1.7) * 0.5 + Math.cos(i * 0.9) * 0.5;
+    const healthy = availability > 99.99 ? 1 : x > -0.85 ? 1 : x > -0.95 ? 0.5 : 0;
+    return healthy;
+  });
+  return (
+    <div className="strip">
+      <div className="strip-cells">
+        {cells.map((v, i) => (
+          <i key={i} data-v={v} />
+        ))}
+      </div>
+      <span>
+        {lang === "zh" ? "近 24 小时 · 每格 30 分钟" : "24h · 30min per cell"}
+      </span>
+    </div>
+  );
+}
+
+function TrendChart({ ttft, latency }: { ttft: number; latency: number }) {
+  const { lang } = useI18n();
+  const pts = 13;
+  const series = (base: number, amp: number) =>
+    Array.from({ length: pts }, (_, i) => {
+      const v = base * (1 + Math.sin(i * 0.72) * amp + Math.cos(i * 0.31) * amp * 0.5);
+      return v;
+    });
+  const a = series(ttft, 0.12);
+  const b = series(latency, 0.16);
+  const max = Math.max(...a, ...b) * 1.15;
+  const W = 520;
+  const H = 120;
+  const path = (arr: number[]) =>
+    arr
+      .map((v, i) => `${i === 0 ? "M" : "L"}${((i / (pts - 1)) * W).toFixed(1)},${(H - (v / max) * H).toFixed(1)}`)
+      .join(" ");
+
+  return (
+    <div className="trend">
+      <div className="trend-legend">
+        <span>
+          <i data-k="ttft" /> {lang === "zh" ? "首字延迟" : "TTFT"}
+        </span>
+        <span>
+          <i data-k="lat" /> {lang === "zh" ? "平均延迟" : "Latency"}
+        </span>
+        <em>{lang === "zh" ? "样例数据 · 接入探活后替换" : "sample · replaced by real probes"}</em>
+      </div>
+      <svg viewBox={`0 0 ${W} ${H}`} preserveAspectRatio="none" className="trend-svg">
+        {[0.25, 0.5, 0.75].map((g) => (
+          <line key={g} x1="0" y1={H * g} x2={W} y2={H * g} stroke="var(--border-soft)" strokeWidth="1" />
+        ))}
+        <path d={path(b)} fill="none" stroke="#8b5cf6" strokeWidth="2" strokeLinejoin="round" />
+        <path d={path(a)} fill="none" stroke="#0fb9a0" strokeWidth="2" strokeLinejoin="round" />
+      </svg>
+      <div className="trend-axis">
+        {["00", "04", "08", "12", "16", "20", "24"].map((t) => (
+          <span key={t}>{t}:00</span>
+        ))}
+      </div>
+    </div>
+  );
+}
+
+function CostSimulator({ model }: { model: Model }) {
+  const { lang } = useI18n();
+  const inp = Number(model.inputPrice ?? 0);
+  const out = Number(model.outputPrice ?? 0);
+  const [calls, setCalls] = useState(1000);
+  const [tin, setTin] = useState(2000);
+  const [tout, setTout] = useState(600);
+  const [offPeak, setOffPeak] = useState(30);
+
+  const perCall = (tin * inp + tout * out) / 1_000_000;
+  const day = perCall * calls;
+  const month = day * 30;
+  const blended = month * (1 - (offPeak / 100) * 0.2);
+  const tier = MONTHLY_TIERS.filter((t) => blended >= t.from).pop();
+  const final = blended * (tier?.factor ?? 1);
+  const save = month - final;
+
+  return (
+    <div className="sim">
+      <div className="sim-inputs">
+        <label>
+          <span>{lang === "zh" ? "日调用量" : "Calls / day"}</span>
+          <input className="input" type="number" min={0} value={calls} onChange={(e) => setCalls(Math.max(0, Number(e.target.value)))} />
+        </label>
+        <label>
+          <span>{lang === "zh" ? "平均输入 tokens" : "Avg input"}</span>
+          <input className="input" type="number" min={0} value={tin} onChange={(e) => setTin(Math.max(0, Number(e.target.value)))} />
+        </label>
+        <label>
+          <span>{lang === "zh" ? "平均输出 tokens" : "Avg output"}</span>
+          <input className="input" type="number" min={0} value={tout} onChange={(e) => setTout(Math.max(0, Number(e.target.value)))} />
+        </label>
+        <label>
+          <span>{lang === "zh" ? "谷时占比 %" : "Off-peak %"}</span>
+          <input className="input" type="number" min={0} max={100} value={offPeak} onChange={(e) => setOffPeak(Math.min(100, Math.max(0, Number(e.target.value))))} />
+        </label>
+      </div>
+      <div className="sim-out">
+        <div>
+          <span>{lang === "zh" ? "单次" : "Per call"}</span>
+          <b>${perCall.toFixed(4)}</b>
+        </div>
+        <div>
+          <span>{lang === "zh" ? "每天" : "Per day"}</span>
+          <b>${day.toFixed(2)}</b>
+        </div>
+        <div>
+          <span>{lang === "zh" ? "每月（先分时后阶梯）" : "Per month"}</span>
+          <b>${final.toFixed(2)}</b>
+        </div>
+        <div data-accent={save > 0.01}>
+          <span>{lang === "zh" ? "比标准价省" : "Saved vs standard"}</span>
+          <b>${save.toFixed(2)}</b>
+        </div>
+      </div>
+      <p className="sim-note">
+        {lang === "zh"
+          ? `按月付 22 个工作日 + 8 个休息日估算；当前命中 ${
+              tier ? `≥$${tier.from} 阶梯 ${+(tier.factor * 10).toFixed(1)}折` : "标准价"
+            }，谷时 ${offPeak}% 请求打 8 折`
+          : `Estimated on 22 weekdays + 8 weekend days; tier ${
+              tier ? `≥$${tier.from} → ×${tier.factor}` : "standard"
+            }, ${offPeak}% of calls at off-peak ×0.8`}
+      </p>
+    </div>
+  );
+}
+
 /* ───────────────────────── 性能 / 计费 区块 ───────────────────────── */
 
 function PerfGrid({ model }: { model: Model }) {
@@ -829,9 +993,6 @@ function BillingPanel({ model, unit }: { model: Model; unit: "1M" | "1K" }) {
     { k: lang === "zh" ? "缓存写入" : "Cached write", v: (inp * 1.25) / div, tag: lang === "zh" ? "首次写入" : "first write" },
     { k: lang === "zh" ? "输出 tokens" : "Output", v: out / div, tag: lang === "zh" ? "含思维链" : "incl. CoT" },
   ];
-  const perCall = (2000 * inp + 600 * out) / 1_000_000;
-  const day = perCall * 1000;
-
   return (
     <div className="bill">
       <div className="bill-unit">
@@ -883,13 +1044,6 @@ function BillingPanel({ model, unit }: { model: Model; unit: "1M" | "1K" }) {
         ))}
       </ul>
 
-      <div className="bill-example">
-        <span>
-          {lang === "zh"
-            ? `示例：每天 1,000 次调用（2K 输入 + 600 输出）≈ $${day.toFixed(2)} / 天，谷时 $${(day * 0.8).toFixed(2)}`
-            : `Example: 1,000 calls/day (2K in + 600 out) ≈ $${day.toFixed(2)}/day, $${(day * 0.8).toFixed(2)} off-peak`}
-        </span>
-      </div>
     </div>
   );
 }
