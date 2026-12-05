@@ -8,8 +8,10 @@ import { ProfileApi } from "@/services/api";
 import { useAuthStore } from "@/stores/use-auth-store";
 import type { LedgerEntry } from "@/types/api";
 import { dateTime, usd, usdCost } from "@/utils/format";
+import { useI18n } from "@/lib/i18n";
 
 export default function ProfilePage() {
+  const { t } = useI18n();
   const { user, logout, refresh } = useAuthStore();
   const [nickname, setNickname] = useState("");
   const [pwd, setPwd] = useState({ oldPassword: "", newPassword: "" });
@@ -41,7 +43,7 @@ export default function ProfilePage() {
       await refresh();
       toast("资料已更新", "ok");
     } catch (err) {
-      toast(err instanceof Error ? err.message : "更新失败", "err");
+      toast(err instanceof Error ? err.message : t("更新失败"), "err");
     } finally {
       setBusy(false);
     }
@@ -55,7 +57,7 @@ export default function ProfilePage() {
       setPwd({ oldPassword: "", newPassword: "" });
       toast("密码已更新", "ok");
     } catch (err) {
-      toast(err instanceof Error ? err.message : "修改失败", "err");
+      toast(err instanceof Error ? err.message : t("修改失败"), "err");
     } finally {
       setBusy(false);
     }
@@ -65,17 +67,17 @@ export default function ProfilePage() {
 
   return (
     <AppShell>
-      <PageHeader title="个人资料" desc="账号信息、安全设置与余额流水。" />
+      <PageHeader title={t("个人资料")} desc={t("账号信息、安全设置与余额流水。")} />
 
       <div className="grid g3" style={{ marginBottom: 20 }}>
-        <Stat label="当前余额" value={usd(balance, 2)} icon={<Wallet size={18} />} tone="teal" />
-        <Stat label="并发上限" value={`${user?.concurrency ?? 0}`} icon={<ShieldCheck size={18} />} tone="purple" />
-        <Stat label="邀请码" value={<span className="mono" style={{ fontSize: 16 }}>{user?.referralCode ?? "—"}</span>} hint="点击邀请页可复制链接" icon={<User2 size={18} />} tone="blue" />
+        <Stat label={t("当前余额")} value={usd(balance, 2)} icon={<Wallet size={18} />} tone="teal" />
+        <Stat label={t("并发上限")} value={`${user?.concurrency ?? 0}`} icon={<ShieldCheck size={18} />} tone="purple" />
+        <Stat label={t("邀请码")} value={<span className="mono" style={{ fontSize: 16 }}>{user?.referralCode ?? "—"}</span>} hint={t("点击邀请页可复制链接")} icon={<User2 size={18} />} tone="blue" />
       </div>
 
       <div className="grid g2" style={{ marginBottom: 20 }}>
         <Card>
-          <CardHead title="基本信息" />
+          <CardHead title={t("基本信息")} />
           <div style={{ padding: 20 }}>
             <div className="row" style={{ gap: 14, marginBottom: 18 }}>
               <span
@@ -88,38 +90,38 @@ export default function ProfilePage() {
                 {initial}
               </span>
               <div>
-                <div style={{ fontSize: 16, fontWeight: 700 }}>{user?.nickname || "未设置昵称"}</div>
+                <div style={{ fontSize: 16, fontWeight: 700 }}>{user?.nickname || t("未设置昵称")}</div>
                 <div style={{ fontSize: 12.5, color: "var(--muted)" }}>{user?.email}</div>
               </div>
             </div>
-            <Field label="昵称">
-              <input className="input" value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder="设置昵称" />
+            <Field label={t("昵称")}>
+              <input className="input" value={nickname} onChange={(e) => setNickname(e.target.value)} placeholder={t("设置昵称")} />
             </Field>
-            <Field label="邮箱">
+            <Field label={t("邮箱")}>
               <input className="input" value={user?.email ?? ""} readOnly style={{ background: "var(--card2)", color: "var(--muted)" }} />
             </Field>
-            <button className="btn btn-primary" onClick={saveNickname} disabled={busy}>保存资料</button>
+            <button className="btn btn-primary" onClick={saveNickname} disabled={busy}>{t("保存资料")}</button>
           </div>
         </Card>
 
         <Card>
-          <CardHead title="安全设置" />
+          <CardHead title={t("安全设置")} />
           <div style={{ padding: 20 }}>
-            <Field label="原密码">
+            <Field label={t("原密码")}>
               <input className="input" type="password" value={pwd.oldPassword} onChange={(e) => setPwd({ ...pwd, oldPassword: e.target.value })} placeholder="••••••" />
             </Field>
-            <Field label="新密码" hint="至少 6 位，建议包含大小写与数字">
+            <Field label={t("新密码")} hint={t("至少 6 位，建议包含大小写与数字")}>
               <input className="input" type="password" value={pwd.newPassword} onChange={(e) => setPwd({ ...pwd, newPassword: e.target.value })} placeholder="••••••" />
             </Field>
-            <button className="btn btn-primary" onClick={savePassword} disabled={busy}>更新密码</button>
+            <button className="btn btn-primary" onClick={savePassword} disabled={busy}>{t("更新密码")}</button>
 
             <div style={{ marginTop: 24, paddingTop: 18, borderTop: "1px solid var(--border-soft)" }}>
               <div className="between">
                 <div>
-                  <div style={{ fontSize: 13.5, fontWeight: 600 }}>退出登录</div>
-                  <div style={{ fontSize: 12, color: "var(--muted)" }}>退出后需要重新输入账号密码</div>
+                  <div style={{ fontSize: 13.5, fontWeight: 600 }}>{t("退出登录")}</div>
+                  <div style={{ fontSize: 12, color: "var(--muted)" }}>{t("退出后需要重新输入账号密码")}</div>
                 </div>
-                <button className="btn" onClick={logout}><LogOut size={14} /> 退出</button>
+                <button className="btn" onClick={logout}><LogOut size={14} />{t("退出")}</button>
               </div>
             </div>
           </div>
@@ -127,19 +129,19 @@ export default function ProfilePage() {
       </div>
 
       <Card>
-        <CardHead title="余额流水" sub="最近 30 条" extra={<button className="btn btn-sm" onClick={() => copy(user?.referralCode ?? "")}>复制邀请码</button>} />
+        <CardHead title={t("余额流水")} sub={t("最近 30 条")} extra={<button className="btn btn-sm" onClick={() => copy(user?.referralCode ?? "")}>{t("复制邀请码")}</button>} />
         {ledger.length === 0 ? (
-          <Empty compact text="暂无流水" hint="充值、兑换与调用的扣费都会记录在这里" />
+          <Empty compact text={t("暂无流水")} hint={t("充值、兑换与调用的扣费都会记录在这里")} />
         ) : (
           <div className="table-wrap">
             <table className="table">
               <thead>
                 <tr>
-                  <th>时间</th>
-                  <th>类型</th>
-                  <th>金额</th>
-                  <th>余额</th>
-                  <th>备注</th>
+                  <th>{t("时间")}</th>
+                  <th>{t("类型")}</th>
+                  <th>{t("金额")}</th>
+                  <th>{t("余额")}</th>
+                  <th>{t("备注")}</th>
                 </tr>
               </thead>
               <tbody>
@@ -148,7 +150,7 @@ export default function ProfilePage() {
                     <td style={{ fontSize: 12.5, color: "var(--muted2)" }}>{dateTime(l.createdAt)}</td>
                     <td>
                       <span className={`chip ${l.type === "consume" ? "chip-orange" : "chip-green"}`}>
-                        {{ consume: "消费", recharge: "充值", redeem: "兑换", refund: "退款", adjust: "调整", grant: "赠送" }[l.type] ?? l.type}
+                        {{ consume: t("消费"), recharge: t("充值"), redeem: t("兑换"), refund: t("退款"), adjust: t("调整"), grant: t("赠送") }[l.type] ?? l.type}
                       </span>
                     </td>
                     <td className="num" style={{ color: l.amount < 0 ? "var(--red)" : "var(--green)", fontWeight: 550 }}>

@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n";
+
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { Check, ChevronLeft, ChevronRight, Copy, Inbox, X } from "lucide-react";
 
@@ -117,19 +119,31 @@ export function Stat({
   monoSuffix?: ReactNode;
 }) {
   return (
-    <div className="card" style={{ padding: 18, display: "flex", gap: 14, alignItems: "flex-start" }}>
-      <IconBox tone={tone}>{icon}</IconBox>
-      <div style={{ minWidth: 0, flex: 1 }}>
-        <div style={{ fontSize: 12.5, color: "var(--muted)", marginBottom: 4 }}>{label}</div>
-        <div
-          className="num"
-          style={{ fontSize: 21, fontWeight: 700, letterSpacing: "-0.02em", color: "var(--fg)", lineHeight: 1.25 }}
+    <div className="kpi">
+      <div className="between" style={{ alignItems: "flex-start" }}>
+        <div className="kpi-label">{label}</div>
+        <span
+          style={{
+            width: 30,
+            height: 30,
+            borderRadius: 9,
+            display: "grid",
+            placeItems: "center",
+            flexShrink: 0,
+            background: `var(--${tone}-soft)`,
+            color: `var(--${tone})`,
+            marginTop: -2,
+            marginRight: -3,
+          }}
         >
-          {value}
-          {monoSuffix}
-        </div>
-        {hint ? <div style={{ fontSize: 11.5, color: "var(--muted2)", marginTop: 3 }}>{hint}</div> : null}
+          {icon}
+        </span>
       </div>
+      <div className="kpi-value num">
+        {value}
+        {monoSuffix}
+      </div>
+      {hint ? <div className="kpi-foot">{hint}</div> : null}
     </div>
   );
 }
@@ -200,7 +214,7 @@ export function Modal({
   if (!open) return null;
   return (
     <div className="overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
-      <div className="modal fade-up" style={width ? { maxWidth: width } : undefined}>
+      <div className="modal" style={width ? { maxWidth: width } : undefined}>
         <div className="modal-head">
           <h3 style={{ margin: 0, fontSize: 16, fontWeight: 650 }}>{title}</h3>
           <button className="btn btn-sm btn-icon" onClick={onClose} aria-label="关闭">
@@ -359,16 +373,17 @@ export function Pager({
   onPage: (p: number) => void;
   onSize?: (s: number) => void;
 }) {
+  const { t } = useI18n();
   const pages = Math.max(1, Math.ceil(total / size));
   const from = total === 0 ? 0 : (page - 1) * size + 1;
   const to = Math.min(page * size, total);
   return (
     <div className="between" style={{ padding: "12px 16px", borderTop: "1px solid var(--border-soft)", flexWrap: "wrap", gap: 10 }}>
       <div style={{ fontSize: 12.5, color: "var(--muted)" }}>
-        显示 {from} 至 {to} 共 {total} 条结果
+        {t("显示 {from} 至 {to} 共 {total} 条结果", { from, to, total })}
         {onSize ? (
           <span style={{ marginLeft: 12 }}>
-            每页
+            {t("每页")}
             <select
               className="select"
               style={{ width: 70, height: 28, display: "inline-block", marginLeft: 6, fontSize: 12 }}

@@ -160,3 +160,46 @@ export interface DashboardData {
   tpm?: number;
   series?: { date: string; requests: number; tokens: number; cost: number }[];
 }
+
+/* ───────── 支付 ───────── */
+export interface PayMethodInfo {
+  channel: string;
+  name: string;
+  note?: string;
+  enabled: boolean;
+}
+
+export interface PayMeta {
+  methods: PayMethodInfo[];
+  defaultChannel: string;
+  rate: number;
+  minAmountCny: number;
+  maxAmountCny: number;
+  usdtAddress?: string | null;
+  usdtNetwork: string;
+  orderTtlMinutes: number;
+}
+
+export interface PayOrderInfo {
+  orderNo: string;
+  packageId?: number | null;
+  packageName: string;
+  amountCny: number;
+  creditUsd: number;
+  amountUsdt: number;
+  payMethod: string;
+  channel: string;
+  status: "pending" | "reviewing" | "paid" | "closed" | "refunded" | "refund_reviewing" | string;
+  tradeNo?: string | null;
+  payUrl?: string | null;
+  qrContent?: string | null;
+  expiredAt?: string | null;
+  expiresIn: number;
+  refundStatus?: string | null;
+  refundAmount?: number | null;
+  refundReason?: string | null;
+  paidAt?: string | null;
+  createdAt: string;
+  balance?: number;
+  duplicated?: boolean;
+}

@@ -15,6 +15,7 @@ import { AppShell } from "@/components/app-shell";
 import { Card, CopyButton, Empty, Modal, Segmented, useToast } from "@/components/ui";
 import { CatalogApi } from "@/services/api";
 import type { Model } from "@/types/api";
+import { useI18n } from "@/lib/i18n";
 
 const VENDOR_TONE: Record<string, string> = {
   Anthropic: "chip-orange",
@@ -26,6 +27,7 @@ const VENDOR_TONE: Record<string, string> = {
 };
 
 export default function ModelsPage() {
+  const { t } = useI18n();
   const [models, setModels] = useState<Model[]>([]);
   const [vendors, setVendors] = useState<string[]>([]);
   const [q, setQ] = useState("");
@@ -45,7 +47,7 @@ export default function ModelsPage() {
       setModels(res.items ?? []);
       setVendors(res.vendors ?? []);
     } catch (err) {
-      toast(err instanceof Error ? err.message : "加载失败", "err");
+      toast(err instanceof Error ? err.message : t("加载失败"), "err");
     } finally {
       setLoading(false);
     }
@@ -76,19 +78,19 @@ export default function ModelsPage() {
 
   const discount = (ratio: number) => {
     if (!ratio || ratio >= 1) return null;
-    return `${(ratio * 10).toFixed(1)}折`;
+    return t("省 {p}%", { p: ((1 - ratio) * 100).toFixed(0) });
   };
 
   return (
     <AppShell>
       {/* Hero */}
       <div style={{ textAlign: "center", padding: "26px 0 20px" }}>
-        <h1 style={{ margin: 0, fontSize: 30, fontWeight: 750, letterSpacing: "-0.03em" }}>模型广场</h1>
+        <h1 style={{ margin: 0, fontSize: 30, fontWeight: 750, letterSpacing: "-0.03em" }}>{t("模型广场")}</h1>
         <p style={{ margin: "10px 0 4px", fontSize: 14, color: "var(--muted)" }}>
-          本站当前已启用 <b style={{ color: "var(--primary-text)" }}>{models.length}</b> 个模型
+          {t("本站当前已启用")} <b style={{ color: "var(--primary-text)" }}>{models.length}</b> {t("个模型")}
         </p>
         <p style={{ margin: 0, fontSize: 12.5, color: "var(--muted2)" }}>
-          一个地址、一把密钥，统一接入 Claude / GPT / Gemini 等主流模型
+          {t("一个地址、一把密钥，统一接入 Claude / GPT / Gemini 等主流模型")}
         </p>
       </div>
 
@@ -97,7 +99,7 @@ export default function ModelsPage() {
         <input
           className="input"
           style={{ height: 52, paddingLeft: 46, paddingRight: 70, borderRadius: 14, fontSize: 14 }}
-          placeholder="搜索模型名称、供应商、端点或标签…"
+          placeholder={t("搜索模型名称、供应商、端点或标签…")}
           value={q}
           onChange={(e) => setQ(e.target.value)}
         />
@@ -109,16 +111,16 @@ export default function ModelsPage() {
         <div className="between" style={{ flexWrap: "wrap", gap: 10 }}>
           <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
             <button className="btn btn-sm">
-              <SlidersHorizontal size={13} /> 筛选
+              <SlidersHorizontal size={13} /> {t("筛选")}
             </button>
             <select className="select" style={{ width: 140, height: 32, fontSize: 12.5 }} value={vendor} onChange={(e) => setVendor(e.target.value)}>
-              <option value="all">全部供应商</option>
+              <option value="all">{t("全部供应商")}</option>
               {vendors.map((v) => (
                 <option key={v} value={v}>{v}</option>
               ))}
             </select>
-            <span className="chip">{list.length} 个模型</span>
-            <span className="chip chip-teal">计费说明</span>
+            <span className="chip">{t("{n} 个模型", { n: list.length })}</span>
+            <span className="chip chip-teal">{t("计费说明")}</span>
           </div>
           <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
             <Segmented
@@ -126,8 +128,8 @@ export default function ModelsPage() {
               size="sm"
               onChange={setPriceMode}
               options={[
-                { value: "standard", label: "标准" },
-                { value: "recharge", label: "充值" },
+                { value: "standard", label: t("标准") },
+                { value: "recharge", label: t("充值") },
               ]}
             />
             <Segmented
@@ -140,10 +142,10 @@ export default function ModelsPage() {
               ]}
             />
             <select className="select" style={{ width: 118, height: 32, fontSize: 12.5 }} value={sort} onChange={(e) => setSort(e.target.value)}>
-              <option value="default">默认排序</option>
-              <option value="ratio">倍率最低</option>
-              <option value="usage">调用最多</option>
-              <option value="name">名称 A-Z</option>
+              <option value="default">{t("默认排序")}</option>
+              <option value="ratio">{t("倍率最低")}</option>
+              <option value="usage">{t("调用最多")}</option>
+              <option value="name">{t("名称 A-Z")}</option>
             </select>
             <div className="row" style={{ gap: 2, padding: 2, border: "1px solid var(--border)", borderRadius: 9 }}>
               <button className="btn btn-sm btn-icon" style={{ border: "none", background: layout === "grid" ? "var(--primary-soft)" : "transparent" }} onClick={() => setLayout("grid")}>
@@ -153,7 +155,7 @@ export default function ModelsPage() {
                 <List size={13} />
               </button>
             </div>
-            <button className="btn btn-sm btn-icon" onClick={load} title="刷新">
+            <button className="btn btn-sm btn-icon" onClick={load} title={t("刷新")}>
               <RefreshCw size={13} />
             </button>
           </div>
@@ -161,9 +163,9 @@ export default function ModelsPage() {
       </Card>
 
       {loading ? (
-        <div style={{ padding: 60, textAlign: "center", color: "var(--muted)" }}>加载中…</div>
+        <div style={{ padding: 60, textAlign: "center", color: "var(--muted)" }}>{t("加载中…")}</div>
       ) : list.length === 0 ? (
-        <Card><Empty text="没有匹配的模型" hint="换个关键词或切换供应商筛选试试" /></Card>
+        <Card><Empty text={t("没有匹配的模型")} hint={t("换个关键词或切换供应商筛选试试")} /></Card>
       ) : (
         <div className={`grid ${layout === "grid" ? "g2" : ""}`} style={{ gap: layout === "grid" ? 18 : 12 }}>
           {list.map((m) => {
@@ -188,33 +190,33 @@ export default function ModelsPage() {
                         {badge ? <span className="chip chip-pink">{badge}</span> : null}
                       </div>
                       <div className="row" style={{ gap: 6, marginTop: 5 }}>
-                        <span className={`chip ${VENDOR_TONE[m.vendor] ?? "chip-blue"}`}>{m.vendor}</span>
-                        <span className="chip">{m.groupName}</span>
+                        <span className={`chip ${VENDOR_TONE[m.vendor] ?? "chip-blue"}`}>{t(m.vendor)}</span>
+                        <span className="chip">{t(m.groupName)}</span>
                       </div>
                     </div>
                   </div>
-                  <span className="chip chip-teal" style={{ flexShrink: 0 }}>{m.contextLimit ? `${Math.round(m.contextLimit / 1000)}K 上下文` : "标准上下文"}</span>
+                  <span className="chip chip-teal" style={{ flexShrink: 0 }}>{m.contextLimit ? t("{n}K 上下文", { n: Math.round(m.contextLimit / 1000) }) : t("标准上下文")}</span>
                 </div>
 
                 <p style={{ margin: "12px 0 12px", fontSize: 12.5, color: "var(--muted)", lineHeight: 1.6, minHeight: 38 }}>
-                  {m.description || `${m.vendor} 提供的主力模型，支持流式输出与工具调用。`}
+                  {t(m.description ?? "") || t("{v} 提供的主力模型，支持流式输出与工具调用。", { v: m.vendor })}
                 </p>
 
                 <div className="row" style={{ gap: 6, marginBottom: 12 }}>
-                  <span className="chip chip-green">按量计费</span>
-                  <span className="chip">动态计费</span>
+                  <span className="chip chip-green">{t("按量计费")}</span>
+                  <span className="chip">{t("动态计费")}</span>
                 </div>
 
                 <div className="grid g3" style={{ gap: 8, padding: "10px 12px", borderRadius: 10, background: "var(--card2)", marginBottom: 12 }}>
                   {[
-                    { k: "输入", v: m.inputPrice },
-                    { k: "输出", v: m.outputPrice },
-                    { k: "缓存", v: m.cachePrice },
+                    { k: t("输入"), v: m.inputPrice },
+                    { k: t("输出"), v: m.outputPrice },
+                    { k: t("缓存"), v: m.cachePrice },
                   ].map((p) => (
                     <div key={p.k}>
                       <div style={{ fontSize: 11, color: "var(--muted2)" }}>{p.k}</div>
                       <div className="num" style={{ fontSize: 13.5, fontWeight: 650, color: "var(--fg)" }}>
-                        ¥{price(Number(p.v ?? 0))}
+                        ${price(Number(p.v ?? 0))}
                       </div>
                       <div style={{ fontSize: 10, color: "var(--muted2)" }}>/{unit}</div>
                     </div>
@@ -222,7 +224,7 @@ export default function ModelsPage() {
                 </div>
 
                 <div className="row" style={{ gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
-                  <span className="chip chip-green">{m.groupName} ×{Number(m.ratio).toFixed(2)}</span>
+                  <span className="chip chip-green">{t(m.groupName)} ×{Number(m.ratio).toFixed(2)}</span>
                   {endpoints.slice(0, 2).map((e, i) => (
                     <span key={e} className={`chip ${i === 0 ? "chip-purple" : "chip-blue"}`}>{e}</span>
                   ))}
@@ -232,12 +234,12 @@ export default function ModelsPage() {
                 <div style={{ paddingTop: 12, borderTop: "1px solid var(--border-soft)" }}>
                   <div className="between" style={{ gap: 8 }}>
                     <div className="row" style={{ gap: 8, fontSize: 11.5, color: "var(--muted)", flexWrap: "wrap" }}>
-                      <span className="row" style={{ gap: 4 }}><span className="live-dot" /> 状态 {uptime.toFixed(2)}%</span>
-                      <span>延迟 <b className="num" style={{ color: "var(--fg2)" }}>{((m.avgLatencyMs ?? 0) / 1000).toFixed(2)}s</b></span>
-                      <span>吞吐 <b className="num" style={{ color: "var(--fg2)" }}>{m.tokensPerSec ?? 0}t/s</b></span>
+                      <span className="row" style={{ gap: 4 }}><span className="live-dot" /> {t("状态")} {uptime.toFixed(2)}%</span>
+                      <span>{t("延迟")} <b className="num" style={{ color: "var(--fg2)" }}>{((m.avgLatencyMs ?? 0) / 1000).toFixed(2)}s</b></span>
+                      <span>{t("吞吐")} <b className="num" style={{ color: "var(--fg2)" }}>{m.tokensPerSec ?? 0}t/s</b></span>
                     </div>
                     <button className="btn btn-sm" onClick={() => setDetail(m)} style={{ flexShrink: 0 }}>
-                      详情 <ArrowRight size={12} />
+                      {t("详情")} <ArrowRight size={12} />
                     </button>
                   </div>
                   <div style={{ height: 3, borderRadius: 3, marginTop: 8, background: "var(--card2)", overflow: "hidden" }}>
@@ -250,7 +252,7 @@ export default function ModelsPage() {
         </div>
       )}
 
-      <Modal open={!!detail} title={detail?.name ?? "模型详情"} onClose={() => setDetail(null)} width={620}>
+      <Modal open={!!detail} title={detail?.name ?? t("模型详情")} onClose={() => setDetail(null)} width={620}>
         {detail ? (
           <div className="stack" style={{ gap: 14 }}>
             <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
@@ -263,18 +265,18 @@ export default function ModelsPage() {
             <p style={{ margin: 0, fontSize: 13, color: "var(--muted)", lineHeight: 1.7 }}>{detail.description}</p>
             <div className="grid g3" style={{ gap: 10 }}>
               {[
-                { k: "输入价格", v: detail.inputPrice },
-                { k: "输出价格", v: detail.outputPrice },
-                { k: "缓存价格", v: detail.cachePrice },
+                { k: t("输入价格"), v: detail.inputPrice },
+                { k: t("输出价格"), v: detail.outputPrice },
+                { k: t("缓存价格"), v: detail.cachePrice },
               ].map((p) => (
                 <div key={p.k} style={{ padding: 12, borderRadius: 10, background: "var(--card2)" }}>
                   <div style={{ fontSize: 11.5, color: "var(--muted2)" }}>{p.k}</div>
-                  <div className="num" style={{ fontSize: 15, fontWeight: 700 }}>¥{price(Number(p.v ?? 0))}<span style={{ fontSize: 11, fontWeight: 400, color: "var(--muted2)" }}>/{unit}</span></div>
+                  <div className="num" style={{ fontSize: 15, fontWeight: 700 }}>${price(Number(p.v ?? 0))}<span style={{ fontSize: 11, fontWeight: 400, color: "var(--muted2)" }}> / 1M tokens</span></div>
                 </div>
               ))}
             </div>
             <div>
-              <div className="label">调用示例</div>
+              <div className="label">{t("调用示例")}</div>
               <div className="row" style={{ gap: 8, padding: 12, borderRadius: 10, background: "var(--card2)", border: "1px solid var(--border)" }}>
                 <code className="mono" style={{ fontSize: 11.5, flex: 1, whiteSpace: "pre-wrap", color: "var(--fg2)" }}>
 {`curl https://api.example.com/v1/chat/completions \\

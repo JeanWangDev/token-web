@@ -20,8 +20,10 @@ import { CatalogApi, KeyApi } from "@/services/api";
 import type { ApiKey, CreatedKey, Group } from "@/types/api";
 import { GATEWAY_BASE_URL } from "@/config/env";
 import { dateTime, usdCost } from "@/utils/format";
+import { useI18n } from "@/lib/i18n";
 
 export default function KeysPage() {
+  const { t } = useI18n();
   const [items, setItems] = useState<ApiKey[]>([]);
   const [groups, setGroups] = useState<Group[]>([]);
   const [loading, setLoading] = useState(true);
@@ -45,7 +47,7 @@ export default function KeysPage() {
       setGroups(gs.items ?? []);
       setForm((f) => ({ ...f, groupId: f.groupId || gs.items?.[0]?.id || 0 }));
     } catch (err) {
-      toast(err instanceof Error ? err.message : "加载失败", "err");
+      toast(err instanceof Error ? err.message : t("加载失败"), "err");
     } finally {
       setLoading(false);
     }
@@ -83,7 +85,7 @@ export default function KeysPage() {
       await load();
       toast("密钥创建成功，请立即保存", "ok");
     } catch (err) {
-      toast(err instanceof Error ? err.message : "创建失败", "err");
+      toast(err instanceof Error ? err.message : t("创建失败"), "err");
     } finally {
       setSaving(false);
     }
@@ -93,36 +95,36 @@ export default function KeysPage() {
     try {
       await KeyApi.updateStatus(k.id, k.status === "active" ? "disabled" : "active");
       await load();
-      toast(k.status === "active" ? "已禁用" : "已启用", "ok");
+      toast(k.status === "active" ? t("已禁用") : t("已启用"), "ok");
     } catch (err) {
-      toast(err instanceof Error ? err.message : "操作失败", "err");
+      toast(err instanceof Error ? err.message : t("操作失败"), "err");
     }
   };
 
   const remove = async (k: ApiKey) => {
-    if (!confirm(`确定删除密钥「${k.name}」？删除后不可恢复。`)) return;
+    if (!confirm(t("确定删除密钥「{name}」？删除后不可恢复。", { name: k.name }))) return;
     try {
       await KeyApi.remove(k.id);
       await load();
       toast("已删除", "ok");
     } catch (err) {
-      toast(err instanceof Error ? err.message : "删除失败", "err");
+      toast(err instanceof Error ? err.message : t("删除失败"), "err");
     }
   };
 
   return (
     <AppShell>
       <PageHeader
-        title="API 密钥"
-        desc="管理调用凭证、分组渠道与额度限制。"
+        title={t("API 密钥")}
+        desc={t("管理调用凭证、分组渠道与额度限制。")}
         actions={
           <>
-            <button className="btn btn-icon" onClick={load} title="刷新">
+            <button className="btn btn-icon" onClick={load} title={t("刷新")}>
               <RefreshCw size={15} />
             </button>
-            <button className="btn">列设置</button>
+            <button className="btn">{t("列设置")}</button>
             <button className="btn btn-primary" onClick={() => setCreateOpen(true)}>
-              <Plus size={15} /> 创建密钥
+              <Plus size={15} /> {t("创建密钥")}
             </button>
           </>
         }
@@ -135,7 +137,7 @@ export default function KeysPage() {
           <input
             className="input"
             style={{ paddingLeft: 34 }}
-            placeholder="搜索名称或 Key…"
+            placeholder={t("搜索名称或 Key…")}
             value={q}
             onChange={(e) => {
               setQ(e.target.value);
@@ -152,9 +154,9 @@ export default function KeysPage() {
             setPage(1);
           }}
         >
-          <option value="all">全部分组</option>
+          <option value="all">{t("全部分组")}</option>
           {groups.map((g) => (
-            <option key={g.id} value={g.id}>{g.name}</option>
+            <option key={g.id} value={g.id}>{t(g.name)}</option>
           ))}
         </select>
         <select
@@ -166,17 +168,17 @@ export default function KeysPage() {
             setPage(1);
           }}
         >
-          <option value="all">全部状态</option>
-          <option value="active">已启用</option>
-          <option value="disabled">已禁用</option>
+          <option value="all">{t("全部状态")}</option>
+          <option value="active">{t("已启用")}</option>
+          <option value="disabled">{t("已禁用")}</option>
         </select>
       </div>
 
       {/* 端点信息条 */}
       <div className="row" style={{ gap: 10, marginBottom: 16, flexWrap: "wrap" }}>
         {[
-          { label: "API 端点", tag: "默认", url: GATEWAY_BASE_URL },
-          { label: "Codex Baseurl", tag: "兼容", url: GATEWAY_BASE_URL },
+          { label: t("API 端点"), tag: t("默认"), url: GATEWAY_BASE_URL },
+          { label: "Codex Baseurl", tag: t("兼容"), url: GATEWAY_BASE_URL },
         ].map((ep) => (
           <div key={ep.label} className="row" style={{ gap: 8, padding: "7px 10px", borderRadius: 10, background: "var(--card)", border: "1px solid var(--border)" }}>
             <span style={{ fontSize: 12.5, color: "var(--muted)" }}>{ep.label}</span>
@@ -191,12 +193,12 @@ export default function KeysPage() {
 
       <Card>
         {loading ? (
-          <div style={{ padding: 40, textAlign: "center", color: "var(--muted)", fontSize: 13 }}>加载中…</div>
+          <div style={{ padding: 40, textAlign: "center", color: "var(--muted)", fontSize: 13 }}>{t("加载中…")}</div>
         ) : paged.length === 0 ? (
           <Empty
-            text="还没有 API 密钥"
-            hint="创建后即可用一把密钥访问全部模型"
-            action={<button className="btn btn-primary" onClick={() => setCreateOpen(true)}>创建第一把密钥</button>}
+            text={t("还没有 API 密钥")}
+            hint={t("创建后即可用一把密钥访问全部模型")}
+            action={<button className="btn btn-primary" onClick={() => setCreateOpen(true)}>{t("创建第一把密钥")}</button>}
           />
         ) : (
           <>
@@ -204,10 +206,10 @@ export default function KeysPage() {
               <table className="table wide">
                 <thead>
                   <tr>
-                    <th>名称</th>
-                    <th>API 密钥</th>
-                    <th>分组</th>
-                    <th style={{ textAlign: "right" }}>操作</th>
+                    <th>{t("名称")}</th>
+                    <th>{t("API 密钥")}</th>
+                    <th>{t("分组")}</th>
+                    <th style={{ textAlign: "right" }}>{t("操作")}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -217,11 +219,11 @@ export default function KeysPage() {
                         <div className="row" style={{ gap: 6 }}>
                           <span style={{ color: "var(--fg)", fontWeight: 550, fontSize: 13.5 }}>{k.name}</span>
                           <span className={`chip ${k.status === "active" ? "chip-green" : "chip-red"}`} style={{ height: 18, fontSize: 10.5, padding: "0 6px" }}>
-                            {k.status === "active" ? "启用" : "禁用"}
+                            {k.status === "active" ? t("启用") : t("禁用")}
                           </span>
                         </div>
                         <div style={{ fontSize: 11.5, color: "var(--muted2)" }}>
-                          {k.expiresAt ? `到期 ${dateTime(k.expiresAt)}` : "长期"} · 并发 {k.concurrency || "继承"}
+                          {k.expiresAt ? t("到期 {t}", { t: dateTime(k.expiresAt) }) : t("长期")} · {t("并发")} {k.concurrency || t("继承")}
                         </div>
                       </td>
                       <td>
@@ -237,24 +239,24 @@ export default function KeysPage() {
                       </td>
                       <td>
                         <span className="chip chip-green">
-                          {k.groupName} ×{Number(k.ratio).toFixed(2)}
+                          {t(k.groupName)} ×{Number(k.ratio).toFixed(2)}
                         </span>
                       </td>
                       <td>
                         <div className="row" style={{ justifyContent: "flex-end", gap: 1 }}>
-                          <button className="btn btn-sm btn-icon" style={{ border: "none", background: "transparent" }} title="使用密钥" onClick={() => toast("可直接在文档示例中替换为这把密钥", "info")}>
+                          <button className="btn btn-sm btn-icon" style={{ border: "none", background: "transparent" }} title={t("使用密钥")} onClick={() => toast("可直接在文档示例中替换为这把密钥", "info")}>
                             <Zap size={14} />
                           </button>
-                          <button className="btn btn-sm btn-icon" style={{ border: "none", background: "transparent" }} title="导入到客户端" onClick={() => toast("已生成客户端配置片段", "ok")}>
+                          <button className="btn btn-sm btn-icon" style={{ border: "none", background: "transparent" }} title={t("导入到客户端")} onClick={() => toast("已生成客户端配置片段", "ok")}>
                             <Download size={14} />
                           </button>
-                          <button className="btn btn-sm btn-icon" style={{ border: "none", background: "transparent" }} title={k.status === "active" ? "禁用" : "启用"} onClick={() => toggle(k)}>
+                          <button className="btn btn-sm btn-icon" style={{ border: "none", background: "transparent" }} title={k.status === "active" ? t("禁用") : t("启用")} onClick={() => toggle(k)}>
                             {k.status === "active" ? <Ban size={14} /> : <CheckCircle2 size={14} />}
                           </button>
-                          <button className="btn btn-sm btn-icon" style={{ border: "none", background: "transparent" }} title="编辑" onClick={() => toast("编辑分组请在「分组」列调整", "info")}>
+                          <button className="btn btn-sm btn-icon" style={{ border: "none", background: "transparent" }} title={t("编辑")} onClick={() => toast("编辑分组请在「分组」列调整", "info")}>
                             <Pencil size={14} />
                           </button>
-                          <button className="btn btn-sm btn-icon" style={{ border: "none", background: "transparent", color: "var(--red)" }} title="删除" onClick={() => remove(k)}>
+                          <button className="btn btn-sm btn-icon" style={{ border: "none", background: "transparent", color: "var(--red)" }} title={t("删除")} onClick={() => remove(k)}>
                             <Trash2 size={14} />
                           </button>
                         </div>
@@ -272,38 +274,38 @@ export default function KeysPage() {
       {/* 创建密钥 */}
       <Modal
         open={createOpen}
-        title="创建 API 密钥"
+        title={t("创建 API 密钥")}
         onClose={() => setCreateOpen(false)}
         footer={
           <>
-            <button className="btn" onClick={() => setCreateOpen(false)}>取消</button>
+            <button className="btn" onClick={() => setCreateOpen(false)}>{t("取消")}</button>
             <button className="btn btn-primary" onClick={submit} disabled={saving}>
-              {saving ? "创建中…" : "创建"}
+              {saving ? t("创建中…") : t("创建")}
             </button>
           </>
         }
       >
-        <Field label="名称" hint="便于区分用途，例如「生产环境」「本地调试」">
-          <input className="input" placeholder="例如：生产环境" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
+        <Field label={t("名称")} hint={t("便于区分用途，例如「生产环境」「本地调试」")}>
+          <input className="input" placeholder={t("例如：生产环境")} value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} />
         </Field>
-        <Field label="分组" hint="分组决定渠道倍率与可用模型">
+        <Field label={t("分组")} hint={t("分组决定渠道倍率与可用模型")}>
           <select className="select" value={form.groupId} onChange={(e) => setForm({ ...form, groupId: Number(e.target.value) })}>
             {groups.map((g) => (
               <option key={g.id} value={g.id}>
-                {g.name} · 倍率 ×{Number(g.ratio).toFixed(2)}
+                {t(g.name)} · {t("倍率")} ×{Number(g.ratio).toFixed(2)}
               </option>
             ))}
           </select>
         </Field>
         <div className="grid g2" style={{ gap: 14 }}>
-          <Field label="额度上限（$）" hint="0 表示不限制">
+          <Field label={t("额度上限（$）")} hint={t("0 表示不限制")}>
             <input className="input" type="number" min={0} step="0.01" value={form.quotaLimit} onChange={(e) => setForm({ ...form, quotaLimit: Number(e.target.value) })} />
           </Field>
-          <Field label="并发数" hint="0 表示继承账号并发">
+          <Field label={t("并发数")} hint={t("0 表示继承账号并发")}>
             <input className="input" type="number" min={0} value={form.concurrency} onChange={(e) => setForm({ ...form, concurrency: Number(e.target.value) })} />
           </Field>
         </div>
-        <Field label="有效期（天）" hint="0 表示永不过期">
+        <Field label={t("有效期（天）")} hint={t("0 表示永不过期")}>
           <input className="input" type="number" min={0} value={form.expireDays} onChange={(e) => setForm({ ...form, expireDays: Number(e.target.value) })} />
         </Field>
       </Modal>
@@ -311,12 +313,12 @@ export default function KeysPage() {
       {/* 创建结果 */}
       <Modal
         open={!!created}
-        title="密钥创建成功"
+        title={t("密钥创建成功")}
         onClose={() => setCreated(null)}
-        footer={<button className="btn btn-primary" onClick={() => setCreated(null)}>我已保存</button>}
+        footer={<button className="btn btn-primary" onClick={() => setCreated(null)}>{t("我已保存")}</button>}
       >
         <div className="row" style={{ gap: 8, marginBottom: 12, color: "var(--orange)", fontSize: 12.5 }}>
-          <ShieldCheck size={15} /> 完整密钥仅显示一次，请立即复制保存。
+          <ShieldCheck size={15} /> {t("完整密钥仅显示一次，请立即复制保存。")}
         </div>
         <div
           className="row"
@@ -326,7 +328,7 @@ export default function KeysPage() {
           <CopyButton text={created?.key ?? ""} className="btn btn-sm btn-icon" />
         </div>
         <div style={{ fontSize: 12, color: "var(--muted)", marginTop: 12 }}>
-          分组：{created?.groupName} · 额度：{created?.quotaLimit ? `$${created.quotaLimit}` : "不限"} · 并发：{created?.concurrency || "继承"}
+          {t("分组")}：{created?.groupName} · {t("额度")}：{created?.quotaLimit ? `$${created.quotaLimit}` : t("不限")} · {t("并发")}：{created?.concurrency || t("继承")}
         </div>
       </Modal>
     </AppShell>

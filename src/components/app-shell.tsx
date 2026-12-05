@@ -2,25 +2,26 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { useTheme } from "next-themes";
 import {
-  Activity,
-  BarChart3,
   BookOpen,
   Building2,
+  Check,
   ChevronDown,
-  Gift,
+  CreditCard,
   Gauge,
+  Gift,
   Globe,
-  Headset,
+  Image as ImageIcon,
   KeyRound,
   Layers,
+  LineChart,
+  LogOut,
   Menu,
   Moon,
   Palette,
-  PanelLeftClose,
-  PanelLeftOpen,
   ReceiptText,
   RotateCcw,
   Sun,
@@ -29,48 +30,119 @@ import {
   Wallet,
   X,
 } from "lucide-react";
-import { BRAND_NAME } from "@/config/env";
+import { BRAND_NAME, BRAND_SUFFIX } from "@/config/env";
 import { useAuthStore } from "@/stores/use-auth-store";
+import { useUiStore, SKINS } from "@/stores/use-ui-store";
+import { useI18n, type Lang } from "@/lib/i18n";
 import { usd } from "@/utils/format";
+import { Logo } from "@/components/brand";
 
-const NAV = [
-  { href: "/dashboard", label: "仪表盘", icon: Gauge },
-  { href: "/keys", label: "API 密钥", icon: KeyRound },
-  { href: "/image", label: "AI 绘画", icon: Palette },
-  { href: "/usage", label: "使用记录", icon: BarChart3 },
-  { href: "/invoices", label: "我的发票", icon: ReceiptText },
-  { href: "/refund", label: "申请退款", icon: RotateCcw },
-  { href: "/orders", label: "我的订单", icon: Ticket },
-  { href: "/redeem", label: "兑换", icon: Gift },
-  { href: "/referral", label: "邀请有礼", icon: Gift },
-  { href: "/profile", label: "个人资料", icon: User2 },
+/** 主导航：只放最常用的 5 项，其余收进 More */
+const PRIMARY = [
+  { href: "/dashboard", key: "nav.dashboard", icon: Gauge },
+  { href: "/models", key: "nav.models", icon: Layers },
+  { href: "/keys", key: "nav.keys", icon: KeyRound },
+  { href: "/usage", key: "nav.usage", icon: LineChart },
+  { href: "/billing", key: "nav.billing", icon: Wallet },
 ];
 
-const TOP = [
-  { href: "/docs", label: "客服", icon: Headset },
-  { href: "/docs", label: "站点检测", icon: Activity },
-  { href: "/image", label: "AI 绘画", icon: Palette },
-  { href: "/models", label: "模型广场", icon: Layers },
-  { href: "/billing", label: "充值", icon: Wallet },
-  { href: "/docs", label: "教程", icon: BookOpen },
-  { href: "/enterprise", label: "企业合作", icon: Building2 },
+const SECONDARY = [
+  { href: "/image", key: "nav.image", icon: ImageIcon },
+  { href: "/orders", key: "nav.orders", icon: Ticket },
+  { href: "/redeem", key: "nav.redeem", icon: Gift },
+  { href: "/referral", key: "nav.referral", icon: Gift },
+  { href: "/invoices", key: "nav.invoices", icon: ReceiptText },
+  { href: "/refund", key: "nav.refund", icon: RotateCcw },
+  { href: "/profile", key: "nav.profile", icon: User2 },
+  { href: "/docs", key: "nav.docs", icon: BookOpen },
+  { href: "/enterprise", key: "nav.enterprise", icon: Building2 },
 ];
+
+/* ── 轻量下拉（portal 渲染，避开 backdrop-filter 裁剪） ── */
+function Dropdown({
+  trigger,
+  children,
+  align = "right",
+  width = 200,
+}: {
+  trigger: (open: boolean) => ReactNode;
+  children: (close: () => void) => ReactNode;
+  align?: "left" | "right";
+  width?: number;
+}) {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState<{ top: number; left: number }>({ top: 0, left: 0 });
+  const ref = useRef<HTMLDivElement>(null);
+  const panelRef = useRef<HTMLDivElement>(null);
+
+  function place() {
+    const el = ref.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    const left = align === "right" ? r.right - width : r.left;
+    setPos({
+      top: Math.min(r.bottom + 8, window.innerHeight - 40),
+      left: Math.max(8, Math.min(left, window.innerWidth - width - 8)),
+    });
+  }
+
+  useEffect(() => {
+    if (!open) return;
+    place();
+    function onDoc(e: MouseEvent) {
+      const t = e.target as Node;
+      if (ref.current && ref.current.contains(t)) return;
+      if (panelRef.current && panelRef.current.contains(t)) return;
+      setOpen(false);
+    }
+    function onEsc(e: KeyboardEvent) {
+      if (e.key === "Escape") setOpen(false);
+    }
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    document.addEventListener("mousedown", onDoc);
+    document.addEventListener("keydown", onEsc);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+      document.removeEventListener("mousedown", onDoc);
+      document.removeEventListener("keydown", onEsc);
+    };
+  }, [open, align, width]);
+
+  return (
+    <div ref={ref} style={{ position: "relative" }}>
+      <div onClick={() => setOpen((v) => !v)}>{trigger(open)}</div>
+      {open && typeof document !== "undefined"
+        ? createPortal(
+            <div
+              ref={panelRef}
+              className="popover"
+              style={{ position: "fixed", top: pos.top, left: pos.left, width, zIndex: 9999 }}
+            >
+              {children(() => setOpen(false))}
+            </div>,
+            document.body
+          )
+        : null}
+    </div>
+  );
+}
 
 export function AppShell({ children }: { children: ReactNode }) {
   const path = usePathname();
   const router = useRouter();
-  const { user, hydrated, hydrate } = useAuthStore();
+  const { user, hydrated, hydrate, logout } = useAuthStore();
   const { theme, setTheme } = useTheme();
+  const { skin, setSkin } = useUiStore();
+  const { t, lang, setLang } = useI18n();
+
   const [mounted, setMounted] = useState(false);
-  const [collapsed, setCollapsed] = useState(false);
   const [mobileOpen, setMobileOpen] = useState(false);
 
   useEffect(() => {
     setMounted(true);
     hydrate();
-    const saved = localStorage.getItem("app.sidebar.collapsed");
-    if (saved === null) setCollapsed(window.innerWidth < 1180);
-    else setCollapsed(saved === "1");
   }, [hydrate]);
 
   useEffect(() => {
@@ -79,262 +151,287 @@ export function AppShell({ children }: { children: ReactNode }) {
 
   useEffect(() => setMobileOpen(false), [path]);
 
-  const toggleCollapsed = () => {
-    const next = !collapsed;
-    setCollapsed(next);
-    localStorage.setItem("app.sidebar.collapsed", next ? "1" : "0");
-  };
-
   if (!hydrated) {
     return (
       <div style={{ minHeight: "100vh", display: "grid", placeItems: "center", background: "var(--bg)" }}>
         <div className="row" style={{ color: "var(--muted)", fontSize: 13 }}>
-          <span className="live-dot" /> 正在加载控制台…
+          <span className="live-dot" /> {t("common.loading")}
         </div>
       </div>
     );
   }
 
   const initial = (user?.nickname || user?.email || "U").trim().charAt(0).toUpperCase();
+  const isDark = mounted && theme === "dark";
+  const isActive = (href: string) => path === href || path.startsWith(`${href}/`);
 
   return (
-    <div style={{ minHeight: "100vh", background: "var(--bg)" }}>
+    <div style={{ minHeight: "100vh", background: "var(--bg)", display: "flex", flexDirection: "column" }}>
       <div
         aria-hidden
         style={{ position: "fixed", inset: 0, zIndex: 0, pointerEvents: "none", backgroundImage: "var(--mesh)" }}
       />
 
-      {mobileOpen ? (
-        <div
-          onClick={() => setMobileOpen(false)}
-          style={{ position: "fixed", inset: 0, background: "rgba(17,24,39,.32)", zIndex: 60, backdropFilter: "blur(2px)" }}
-        />
-      ) : null}
+      {/* ═══ 顶栏 ═══ */}
+      <header className="shell-head" style={{ position: "sticky", zIndex: 100 }}>
+        <Link href="/dashboard" className="shell-brand" aria-label={BRAND_NAME}>
+          <Logo size={30} />
+          <span className="brand-name">
+            <span style={{ fontSize: 15, fontWeight: 730, letterSpacing: "-0.03em" }}>{BRAND_NAME}</span>
+            <span style={{ fontSize: 9, letterSpacing: "0.16em", color: "var(--muted2)", textTransform: "uppercase" }}>
+              {BRAND_SUFFIX}
+            </span>
+          </span>
+        </Link>
 
-      <div style={{ display: "flex", position: "relative", zIndex: 1 }}>
-        <aside
-          className="app-sidebar"
-          style={{
-            width: collapsed ? 76 : 216,
-            flexShrink: 0,
-            height: "100vh",
-            position: "sticky",
-            top: 0,
-            background: "var(--sidebar)",
-            borderRight: "1px solid var(--border)",
-            display: "flex",
-            flexDirection: "column",
-            transition: "width .18s ease",
-          }}
+        <button
+          className="btn btn-sm btn-icon btn-ghost mobile-only"
+          onClick={() => setMobileOpen(true)}
+          aria-label="menu"
         >
-          <div
-            className="row"
-            style={{ gap: 10, padding: collapsed ? "18px 0" : "18px 16px", justifyContent: collapsed ? "center" : "flex-start" }}
-          >
-            <Link href="/dashboard" className="row" style={{ gap: 9, overflow: "hidden" }}>
-              <span
-                style={{
-                  width: 34,
-                  height: 34,
-                  flexShrink: 0,
-                  borderRadius: 10,
-                  background: "linear-gradient(135deg, #2dd4bf, #0d9488)",
-                  display: "grid",
-                  placeItems: "center",
-                  color: "#fff",
-                  fontSize: 15,
-                  fontWeight: 800,
-                  boxShadow: "0 6px 14px -8px rgba(13,148,136,.8)",
-                }}
-              >
-                星
-              </span>
-              {collapsed ? null : (
-                <span style={{ display: "flex", flexDirection: "column", lineHeight: 1.1 }}>
-                  <span style={{ fontWeight: 750, fontSize: 15.5, letterSpacing: "-0.02em" }}>{BRAND_NAME}</span>
-                  <span style={{ fontSize: 10.5, color: "var(--muted)", marginTop: 2 }}>AI 模型网关</span>
-                </span>
-              )}
-            </Link>
-          </div>
+          <Menu size={17} />
+        </button>
 
-          <nav style={{ flex: 1, overflowY: "auto", padding: collapsed ? "6px 10px" : "6px 12px" }}>
-            {NAV.map(({ href, label, icon: Icon }) => {
-              const active = path === href || path.startsWith(`${href}/`);
-              return (
-                <Link
-                  key={href + label}
-                  href={href}
-                  title={collapsed ? label : undefined}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 11,
-                    justifyContent: collapsed ? "center" : "flex-start",
-                    padding: collapsed ? "10px 0" : "9.5px 12px",
-                    marginBottom: 3,
-                    borderRadius: 10,
-                    fontSize: 13.5,
-                    fontWeight: active ? 600 : 450,
-                    color: active ? "var(--primary-text)" : "var(--muted)",
-                    background: active ? "var(--primary-soft)" : "transparent",
-                    transition: "background .14s, color .14s",
-                  }}
-                >
-                  <Icon size={17} strokeWidth={active ? 2.2 : 1.9} style={{ flexShrink: 0 }} />
-                  {collapsed ? null : <span>{label}</span>}
-                </Link>
-              );
-            })}
-          </nav>
-
-          <div style={{ padding: 12, borderTop: "1px solid var(--border-soft)", display: "flex", flexDirection: "column", gap: 6 }}>
-            <button
-              className="btn btn-sm"
-              style={{ justifyContent: collapsed ? "center" : "flex-start", padding: collapsed ? 0 : "0 10px" }}
-              onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
-            >
-              {mounted && theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
-              {collapsed ? null : <span>{mounted && theme === "dark" ? "浅色模式" : "深色模式"}</span>}
-            </button>
-            <button
-              className="btn btn-sm"
-              style={{ justifyContent: collapsed ? "center" : "flex-start", padding: collapsed ? 0 : "0 10px" }}
-              onClick={toggleCollapsed}
-            >
-              {collapsed ? <PanelLeftOpen size={15} /> : <PanelLeftClose size={15} />}
-              {collapsed ? null : <span>收起</span>}
-            </button>
-          </div>
-        </aside>
-
-        <div style={{ flex: 1, minWidth: 0, display: "flex", flexDirection: "column" }}>
-          <header
+        <div className="shell-actions" style={{ marginLeft: "auto" }}>
+          {/* 余额 */}
+          <Link
+            href="/billing"
+            className="row num hide-sm"
             style={{
-              height: 64,
-              position: "sticky",
-              top: 0,
-              zIndex: 40,
-              display: "flex",
-              alignItems: "center",
-              gap: 10,
-              padding: "0 22px",
-              background: "var(--header)",
-              backdropFilter: "blur(12px)",
-              borderBottom: "1px solid var(--border)",
+              gap: 5,
+              height: 30,
+              padding: "0 11px",
+              borderRadius: 999,
+              background: "var(--primary-soft)",
+              color: "var(--primary-text)",
+              fontSize: 12.5,
+              fontWeight: 640,
             }}
           >
-            <button className="btn btn-sm btn-icon" onClick={() => setMobileOpen(true)} aria-label="菜单" style={{ marginRight: 2 }}>
-              <Menu size={16} />
-            </button>
+            <CreditCard size={13.5} /> {usd(user?.balance ?? 0, 2)}
+          </Link>
 
-            <div style={{ flex: 1 }} />
+          {/* 语言 */}
+          <Dropdown
+            width={168}
+            trigger={() => (
+              <button className="btn btn-sm btn-ghost btn-icon" title={t("top.language")}>
+                <Globe size={15} />
+              </button>
+            )}
+          >
+            {(close) => (
+              <>
+                {(["zh", "en"] as Lang[]).map((l) => (
+                  <button
+                    key={l}
+                    className="popover-item"
+                    data-active={lang === l}
+                    onClick={() => {
+                      setLang(l);
+                      close();
+                    }}
+                  >
+                    <Globe size={14} />
+                    <span>{l === "zh" ? "简体中文" : "English"}</span>
+                    {lang === l ? <Check size={14} style={{ marginLeft: "auto" }} /> : null}
+                  </button>
+                ))}
+              </>
+            )}
+          </Dropdown>
 
-            <div className="top-shortcuts" style={{ display: "flex", alignItems: "center", gap: 2 }}>
-              {TOP.map(({ href, label, icon: Icon }) => (
-                <Link
-                  key={label}
-                  href={href}
+          {/* 皮肤 */}
+          <Dropdown
+            width={186}
+            trigger={() => (
+              <button className="btn btn-sm btn-ghost btn-icon" title={t("top.skin")}>
+                <Palette size={15} />
+              </button>
+            )}
+          >
+            {(close) => (
+              <>
+                <div style={{ padding: "6px 10px 4px", fontSize: 11, color: "var(--muted2)", fontWeight: 560 }}>
+                  {t("top.skin")}
+                </div>
+                {SKINS.map((s) => (
+                  <button
+                    key={s.code}
+                    className="popover-item"
+                    data-active={skin === s.code}
+                    onClick={() => {
+                      setSkin(s.code);
+                      close();
+                    }}
+                  >
+                    <span
+                      style={{
+                        width: 13,
+                        height: 13,
+                        borderRadius: 4,
+                        background: s.hex,
+                        flexShrink: 0,
+                        boxShadow: "inset 0 0 0 1px rgba(0,0,0,.08)",
+                      }}
+                    />
+                    <span>{lang === "zh" ? s.zh : s.en}</span>
+                    {skin === s.code ? <Check size={14} style={{ marginLeft: "auto" }} /> : null}
+                  </button>
+                ))}
+              </>
+            )}
+          </Dropdown>
+
+          {/* 主题 */}
+          <button
+            className="btn btn-sm btn-ghost btn-icon"
+            onClick={() => setTheme(isDark ? "light" : "dark")}
+            title={t("top.theme")}
+          >
+            {isDark ? <Sun size={15} /> : <Moon size={15} />}
+          </button>
+
+          {/* 用户 */}
+          <Dropdown
+            width={218}
+            trigger={() => (
+              <button className="btn btn-sm btn-ghost" style={{ gap: 0, padding: 3, height: 34 }}>
+                <span
                   style={{
-                    display: "flex",
-                    flexDirection: "column",
-                    alignItems: "center",
-                    gap: 2,
-                    padding: "6px 8px",
-                    borderRadius: 8,
-                    color: "var(--muted)",
-                    fontSize: 10.5,
+                    width: 29,
+                    height: 29,
+                    borderRadius: "50%",
+                    background: "linear-gradient(135deg, var(--primary-2), var(--primary))",
+                    color: "#fff",
+                    display: "grid",
+                    placeItems: "center",
+                    fontSize: 12,
+                    fontWeight: 700,
                   }}
                 >
-                  <Icon size={16} />
-                  <span>{label}</span>
+                  {initial}
+                </span>
+              </button>
+            )}
+          >
+            {(close) => (
+              <>
+                <div style={{ padding: "8px 10px 6px" }}>
+                  <div style={{ fontSize: 12.8, fontWeight: 620, color: "var(--fg)" }}>
+                    {user?.nickname || t("top.user")}
+                  </div>
+                  <div style={{ fontSize: 11, color: "var(--muted2)", overflow: "hidden", textOverflow: "ellipsis" }}>
+                    {user?.email}
+                  </div>
+                </div>
+                <hr className="hr" style={{ margin: "4px 4px" }} />
+                <Link href="/profile" className="popover-item" onClick={close}>
+                  <User2 size={14} /> {t("nav.profile")}
                 </Link>
-              ))}
-            </div>
-
-            <button
-              className="btn btn-sm"
-              style={{ gap: 5, height: 32, border: "none", background: "transparent", color: "var(--muted)" }}
-              title="切换语言"
-            >
-              <Globe size={15} /> ZH
-            </button>
-
-            <Link
-              href="/billing"
-              className="row"
-              style={{
-                gap: 6,
-                height: 32,
-                padding: "0 12px",
-                borderRadius: 999,
-                background: "var(--primary-soft)",
-                color: "var(--primary-text)",
-                fontSize: 13,
-                fontWeight: 650,
-              }}
-            >
-              <Wallet size={14} /> {usd(user?.balance ?? 0, 2)}
-            </Link>
-
-            <Link href="/profile" className="row" style={{ gap: 8, paddingLeft: 6 }}>
-              <span
-                style={{
-                  width: 30,
-                  height: 30,
-                  borderRadius: "50%",
-                  background: "linear-gradient(135deg, #2dd4bf, #0d9488)",
-                  color: "#fff",
-                  display: "grid",
-                  placeItems: "center",
-                  fontSize: 12.5,
-                  fontWeight: 700,
-                }}
-              >
-                {initial}
-              </span>
-              <span className="hide-sm" style={{ display: "flex", flexDirection: "column", lineHeight: 1.15 }}>
-                <span style={{ fontSize: 12.5, fontWeight: 600, color: "var(--fg)" }}>{user?.nickname || "用户"}</span>
-                <span style={{ fontSize: 10.5, color: "var(--muted2)" }}>{user?.email}</span>
-              </span>
-              <ChevronDown size={13} style={{ color: "var(--muted2)" }} className="hide-sm" />
-            </Link>
-          </header>
-
-          <main style={{ padding: "24px 22px 48px", maxWidth: 1320, width: "100%", margin: "0 auto", flex: 1 }}>
-            <div>{children}</div>
-          </main>
+                <Link href="/keys" className="popover-item" onClick={close}>
+                  <KeyRound size={14} /> {t("nav.keys")}
+                </Link>
+                <Link href="/billing" className="popover-item" onClick={close}>
+                  <Wallet size={14} /> {t("nav.billing")}
+                </Link>
+                <hr className="hr" style={{ margin: "5px 4px" }} />
+                <button
+                  className="popover-item"
+                  style={{ color: "var(--red)" }}
+                  onClick={() => {
+                    close();
+                    logout();
+                  }}
+                >
+                  <LogOut size={14} /> {t("nav.logout")}
+                </button>
+              </>
+            )}
+          </Dropdown>
         </div>
-      </div>
+      </header>
 
-      {mobileOpen ? (
-        <div
-          className="mobile-drawer"
-          style={{ position: "fixed", inset: "0 auto 0 0", width: 240, zIndex: 70, background: "var(--sidebar)", padding: 16, overflowY: "auto" }}
-        >
-          <div className="between" style={{ marginBottom: 12 }}>
-            <span style={{ fontWeight: 700 }}>{BRAND_NAME}</span>
-            <button className="btn btn-sm btn-icon" onClick={() => setMobileOpen(false)}>
-              <X size={15} />
-            </button>
-          </div>
-          {NAV.map(({ href, label, icon: Icon }) => (
-            <Link
-              key={label}
-              href={href}
-              className="row"
-              style={{ padding: "9px 10px", borderRadius: 9, color: "var(--muted)", fontSize: 13.5 }}
-            >
-              <Icon size={16} /> {label}
+      <div className="tabs-bar" style={{ position: "sticky", top: 66, zIndex: 90 }}>
+        <nav className="page-tabs" aria-label="all modules">
+          {[...PRIMARY, ...SECONDARY].map(({ href, key, icon: Icon }) => (
+            <Link key={`tab-${href}-${key}`} href={href} className="page-tab" data-active={isActive(href)}>
+              <Icon size={13.5} strokeWidth={1.9} />
+              {t(key)}
             </Link>
           ))}
-        </div>
+        </nav>
+      </div>
+
+      <main className="shell-main" style={{ position: "relative", zIndex: 1 }}>
+        <div className="fade-in">{children}</div>
+      </main>
+
+      {/* 移动端抽屉 */}
+      {mobileOpen ? (
+        <>
+          <div
+            onClick={() => setMobileOpen(false)}
+            style={{ position: "fixed", inset: 0, background: "rgba(8,11,17,.45)", zIndex: 60, backdropFilter: "blur(3px)" }}
+          />
+          <div
+            className="mobile-drawer"
+            style={{
+              position: "fixed",
+              inset: "0 auto 0 0",
+              width: 258,
+              zIndex: 70,
+              background: "var(--card)",
+              padding: 14,
+              overflowY: "auto",
+              boxShadow: "var(--shadow-lg)",
+            }}
+          >
+            <div className="between" style={{ marginBottom: 14, padding: "0 4px" }}>
+              <div className="row" style={{ gap: 8 }}>
+                <Logo size={28} />
+                <span style={{ fontWeight: 720, fontSize: 14 }}>{BRAND_NAME}</span>
+              </div>
+              <button className="btn btn-sm btn-icon btn-ghost" onClick={() => setMobileOpen(false)}>
+                <X size={15} />
+              </button>
+            </div>
+            {[...PRIMARY, ...SECONDARY].map(({ href, key, icon: Icon }) => (
+              <Link
+                key={key}
+                href={href}
+                className="row"
+                data-active={isActive(href)}
+                style={{
+                  padding: "9px 10px",
+                  borderRadius: 9,
+                  fontSize: 13.2,
+                  color: isActive(href) ? "var(--primary-text)" : "var(--muted)",
+                  background: isActive(href) ? "var(--primary-soft)" : "transparent",
+                }}
+              >
+                <Icon size={16} /> {t(key)}
+              </Link>
+            ))}
+          </div>
+        </>
       ) : null}
 
       <style>{`
-        @media (max-width: 900px) { .top-shortcuts { display: none !important; } }
-        @media (max-width: 860px) { .hide-sm { display: none !important; } }
-        @media (max-width: 820px) { .app-sidebar { display: none !important; } }
+        .mobile-only { display: none; }
+        @media (max-width: 900px) {
+          .hide-sm { display: none !important; }
+        }
+        @media (max-width: 620px) {
+          .brand-name { display: none; }
+        }
+        @media (max-width: 720px) {
+          .mobile-only { display: inline-flex; }
+        }
+        @media (max-width: 560px) {
+          .shell-actions > *:nth-child(2),
+          .shell-actions > *:nth-child(3) { display: none !important; }
+        }
       `}</style>
     </div>
   );

@@ -1,6 +1,8 @@
 import { api } from "@/services/api-client";
 import type {
   ApiKey,
+  PayMeta,
+  PayOrderInfo,
   AuthResult,
   CreatedKey,
   DashboardData,
@@ -119,6 +121,32 @@ export const BillingApi = {
     api.request<{ code: string; invited: number; reward: number; perInvite: number }>(
       "/api/billing/referral",
     ),
+};
+
+/* ───────── 支付 ───────── */
+export const PayApi = {
+  meta: () => api.request<PayMeta>("/api/pay/meta"),
+  create: (payload: { packageId?: number; amountCny?: number; payMethod: string }) =>
+    api.request<PayOrderInfo>("/api/pay/orders", { method: "POST", data: payload }),
+  orders: (limit = 100) => api.request<{ items: PayOrderInfo[] }>(`/api/pay/orders?limit=${limit}`),
+  detail: (orderNo: string) => api.request<PayOrderInfo>(`/api/pay/orders/${orderNo}`),
+  check: (orderNo: string) =>
+    api.request<PayOrderInfo>(`/api/pay/orders/${orderNo}/check`, { method: "POST" }),
+  claim: (orderNo: string, txHash: string) =>
+    api.request<{ orderNo: string; status: string; message: string }>(
+      `/api/pay/orders/${orderNo}/claim`,
+      { method: "POST", data: { txHash } },
+    ),
+  refund: (orderNo: string, reason: string) =>
+    api.request<{
+      orderNo: string;
+      refundStatus: string;
+      amountCny: number;
+      balance: number;
+      message: string;
+    }>(`/api/pay/orders/${orderNo}/refund`, { method: "POST", data: { reason } }),
+  mockSuccess: (orderNo: string) =>
+    api.request<PayOrderInfo>(`/api/pay/mock/${orderNo}/success`, { method: "POST" }),
 };
 
 /* ───────── 个人资料 ───────── */

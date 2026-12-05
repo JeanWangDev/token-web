@@ -1,5 +1,7 @@
 "use client";
 
+import { useI18n } from "@/lib/i18n";
+
 import { useMemo, useState } from "react";
 
 export interface Point {
@@ -22,6 +24,7 @@ export function TrendChart({
   format?: (value: number) => string;
 }) {
   const [active, setActive] = useState<number | null>(null);
+  const { t } = useI18n();
   const width = 720;
   const padX = 8;
   const padTop = 14;
@@ -140,9 +143,9 @@ export function TrendChart({
         <span>
           {activePoint
             ? `${activePoint.label} · 请求 ${data[active!].requests} · 成本 $${format(data[active!].cost)}`
-            : `峰值 ${format(max)}`}
+            : t("dash.peak", { v: format(max) })}
         </span>
-        <span>{data.length} 天</span>
+        <span>{t("dash.days", { n: data.length })}</span>
       </div>
     </div>
   );
