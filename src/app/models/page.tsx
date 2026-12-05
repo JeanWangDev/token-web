@@ -1163,14 +1163,24 @@ function BillingPanel({ model, unit }: { model: Model; unit: "1M" | "1K" }) {
               </div>
               <div className="bill-cmp-row" data-ours="true">
                 <span>{lang === "zh" ? "本站挂牌价" : "Our price"}</span>
-                <i>{d ? (lang === "zh" ? `${d} 折` : `${d * 10}%`) : "—"}</i>
+                <i>
+                  {d
+                    ? d < 10
+                      ? lang === "zh"
+                        ? `${d} 折`
+                        : `${d * 10}%`
+                      : lang === "zh"
+                        ? `官方 ×${(d / 10).toFixed(2)}`
+                        : `${(d / 10).toFixed(2)}× list`
+                    : "—"}
+                </i>
                 <b>${money(inp / div)} / ${money(out / div)}</b>
               </div>
             </div>
             <p className="bill-cmp-note">
               {lang === "zh"
-                ? "定价口径：略低于厂商直连价，与同类中转持平——不打价格战，也不靠低价抢量。"
-                : "Positioned just under the vendor list price and in line with the market — no price war."}
+                ? "挂牌价已是最终扣费价：含通道结算、汇率与运维成本，页面数字与实际账单逐笔一致，不存在隐藏倍率。"
+                : "The listed price is the final billed price — channel settlement, FX and ops included. No hidden multiplier."}
             </p>
           </>
         );
