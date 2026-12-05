@@ -1,44 +1,44 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState } from "react";
-import {
-  ArrowRight,
-  Grid2x2,
-  List,
-  RefreshCw,
-  Search,
-  SlidersHorizontal,
-  Sparkles,
-  Sun,
-} from "lucide-react";
+import { Fragment, useCallback, useEffect, useMemo, useState } from "react";
+import { ArrowLeft, ArrowUpRight, Check, Copy, RefreshCw, Search, X } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
-import { Card, CopyButton, Empty, Modal, Segmented, useToast } from "@/components/ui";
+import { useToast } from "@/components/ui";
 import { CatalogApi } from "@/services/api";
 import type { Model } from "@/types/api";
 import { useI18n } from "@/lib/i18n";
+import { GATEWAY_BASE_URL } from "@/config/env";
+import Link from "next/link";
+import { CAP_META, VENDOR_MARK, resolveProfile, type CapKey, type ModelProfile } from "@/data/model-profiles";
 
-const VENDOR_TONE: Record<string, string> = {
-  Anthropic: "chip-orange",
-  OpenAI: "chip-green",
-  Google: "chip-blue",
-  DeepSeek: "chip-purple",
-  Alibaba: "chip-orange",
-  Meta: "chip-blue",
-};
+const CAP_FILTERS: CapKey[] = ["reasoning", "coding", "vision", "tools", "long", "cheap", "fast"];
+
+function fmtCtx(n: number) {
+  if (!n) return "—";
+  if (n >= 1000000) return `${(n / 1000000).toFixed(n % 1000000 === 0 ? 0 : 1)}M`;
+  return `${Math.round(n / 1000)}K`;
+}
+
+function money(v: number) {
+  if (!v) return "0";
+  return v >= 1 ? v.toFixed(2) : v.toFixed(3);
+}
 
 export default function ModelsPage() {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
+  const toast = useToast();
+
   const [models, setModels] = useState<Model[]>([]);
   const [vendors, setVendors] = useState<string[]>([]);
+  const [loading, setLoading] = useState(true);
   const [q, setQ] = useState("");
   const [vendor, setVendor] = useState("all");
-  const [priceMode, setPriceMode] = useState<"standard" | "recharge">("standard");
+  const [caps, setCaps] = useState<CapKey[]>([]);
+  const [sort, setSort] = useState<"reco" | "price" | "ctx" | "latency">("reco");
   const [unit, setUnit] = useState<"1M" | "1K">("1M");
-  const [layout, setLayout] = useState<"grid" | "list">("grid");
-  const [sort, setSort] = useState("default");
-  const [loading, setLoading] = useState(true);
   const [detail, setDetail] = useState<Model | null>(null);
-  const toast = useToast();
+  const [compare, setCompare] = useState<number[]>([]);
+  const [comparing, setComparing] = useState(false);
 
   const load = useCallback(async () => {
     setLoading(true);
@@ -51,7 +51,7 @@ export default function ModelsPage() {
     } finally {
       setLoading(false);
     }
-  }, [toast]);
+  }, [toast, t]);
 
   useEffect(() => {
     load();
@@ -60,236 +60,640 @@ export default function ModelsPage() {
   const list = useMemo(() => {
     let rows = models.filter((m) => {
       if (vendor !== "all" && m.vendor !== vendor) return false;
+      if (caps.length) {
+        const p = resolveProfile(m.name);
+        if (!p) return false;
+        if (!caps.every((c) => p.caps.includes(c))) return false;
+      }
       if (!q) return true;
-      const hay = `${m.name} ${m.vendor} ${m.groupName} ${m.endpoints} ${m.description ?? ""}`.toLowerCase();
+      const p = resolveProfile(m.name);
+      const hay = [
+        m.name,
+        m.vendor,
+        m.groupName,
+        p?.tagline[lang] ?? "",
+        p?.summary[lang] ?? "",
+        (p?.bestFor ?? []).map((b) => b[lang]).join(" "),
+      ]
+        .join(" ")
+        .toLowerCase();
       return hay.includes(q.toLowerCase());
     });
-    if (sort === "ratio") rows = [...rows].sort((a, b) => a.ratio - b.ratio);
-    if (sort === "name") rows = [...rows].sort((a, b) => a.name.localeCompare(b.name));
-    if (sort === "usage") rows = [...rows].sort((a, b) => (b.requests ?? 0) - (a.requests ?? 0));
+    if (sort === "price") rows = [...rows].sort((a, b) => Number(a.inputPrice) - Number(b.inputPrice));
+    if (sort === "ctx") rows = [...rows].sort((a, b) => (b.contextLimit ?? 0) - (a.contextLimit ?? 0));
+    if (sort === "latency")
+      rows = [...rows].sort((a, b) => (a.avgLatencyMs ?? 9999) - (b.avgLatencyMs ?? 9999));
+    if (sort === "reco") {
+      rows = [...rows].sort((a, b) => {
+        const pa = resolveProfile(a.name);
+        const pb = resolveProfile(b.name);
+        const aa = pa?.aliasOf ? 1 : 0;
+        const ab = pb?.aliasOf ? 1 : 0;
+        if (aa !== ab) return aa - ab;
+        return (pb?.rating.reasoning ?? 0) - (pa?.rating.reasoning ?? 0);
+      });
+    }
     return rows;
-  }, [models, q, vendor, sort]);
+  }, [models, vendor, caps, q, sort, lang]);
 
-  const price = (v: number) => {
-    const base = unit === "1M" ? v : v / 1000;
-    const factor = priceMode === "standard" ? 1 : 1.05;
-    return (base * factor).toFixed(unit === "1M" ? 2 : 4);
-  };
+  const maxCtx = useMemo(() => Math.max(0, ...models.map((m) => m.contextLimit ?? 0)), [models]);
+  const price = (v: number) => money(unit === "1M" ? v : v / 1000);
 
-  const discount = (ratio: number) => {
-    if (!ratio || ratio >= 1) return null;
-    return t("省 {p}%", { p: ((1 - ratio) * 100).toFixed(0) });
-  };
+  const toggleCap = (c: CapKey) =>
+    setCaps((prev) => (prev.includes(c) ? prev.filter((x) => x !== c) : [...prev, c]));
+
+  const toggleCompare = (id: number) =>
+    setCompare((prev) =>
+      prev.includes(id) ? prev.filter((x) => x !== id) : prev.length >= 3 ? prev : [...prev, id]
+    );
+
+  const compareRows = models.filter((m) => compare.includes(m.id));
+
+  if (detail) {
+    return (
+      <AppShell>
+        <ModelDetail model={detail} onBack={() => setDetail(null)} />
+      </AppShell>
+    );
+  }
+
+  if (comparing && compareRows.length >= 2) {
+    return (
+      <AppShell>
+        <CompareView rows={compareRows} unit={unit} price={price} onBack={() => setComparing(false)} />
+      </AppShell>
+    );
+  }
 
   return (
     <AppShell>
-      {/* Hero */}
-      <div style={{ textAlign: "center", padding: "26px 0 20px" }}>
-        <h1 style={{ margin: 0, fontSize: 30, fontWeight: 750, letterSpacing: "-0.03em" }}>{t("模型广场")}</h1>
-        <p style={{ margin: "10px 0 4px", fontSize: 14, color: "var(--muted)" }}>
-          {t("本站当前已启用")} <b style={{ color: "var(--primary-text)" }}>{models.length}</b> {t("个模型")}
-        </p>
-        <p style={{ margin: 0, fontSize: 12.5, color: "var(--muted2)" }}>
-          {t("一个地址、一把密钥，统一接入 Claude / GPT / Gemini 等主流模型")}
-        </p>
-      </div>
-
-      <div style={{ position: "relative", maxWidth: 720, margin: "0 auto 16px" }}>
-        <Search size={17} style={{ position: "absolute", left: 18, top: 17, color: "var(--muted2)" }} />
-        <input
-          className="input"
-          style={{ height: 52, paddingLeft: 46, paddingRight: 70, borderRadius: 14, fontSize: 14 }}
-          placeholder={t("搜索模型名称、供应商、端点或标签…")}
-          value={q}
-          onChange={(e) => setQ(e.target.value)}
-        />
-        <span className="chip" style={{ position: "absolute", right: 14, top: 15 }}>⌘K</span>
-      </div>
-
-      {/* 工具条 */}
-      <Card style={{ padding: "10px 14px", marginBottom: 18 }}>
-        <div className="between" style={{ flexWrap: "wrap", gap: 10 }}>
-          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-            <button className="btn btn-sm">
-              <SlidersHorizontal size={13} /> {t("筛选")}
-            </button>
-            <select className="select" style={{ width: 140, height: 32, fontSize: 12.5 }} value={vendor} onChange={(e) => setVendor(e.target.value)}>
-              <option value="all">{t("全部供应商")}</option>
-              {vendors.map((v) => (
-                <option key={v} value={v}>{v}</option>
-              ))}
-            </select>
-            <span className="chip">{t("{n} 个模型", { n: list.length })}</span>
-            <span className="chip chip-teal">{t("计费说明")}</span>
+      <header className="mdl-head">
+        <div>
+          <span className="auth-kicker">
+            <i /> MODEL MATRIX
+          </span>
+          <h1 className="mdl-title">{lang === "zh" ? "模型矩阵" : "Model matrix"}</h1>
+          <p className="mdl-desc">
+            {lang === "zh"
+              ? "按能力挑模型，而不是按名字猜。单价、上下文、延迟都是这座网关的实时口径。"
+              : "Pick by capability, not by name. Prices, context and latency are this gateway's live numbers."}
+          </p>
+        </div>
+        <div className="mdl-facts">
+          <div>
+            <b>{String(models.length).padStart(2, "0")}</b>
+            <span>{lang === "zh" ? "可用模型" : "Models"}</span>
           </div>
-          <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-            <Segmented
-              value={priceMode}
-              size="sm"
-              onChange={setPriceMode}
-              options={[
-                { value: "standard", label: t("标准") },
-                { value: "recharge", label: t("充值") },
-              ]}
-            />
-            <Segmented
-              value={unit}
-              size="sm"
-              onChange={setUnit}
-              options={[
-                { value: "1M", label: "/1M" },
-                { value: "1K", label: "/1K" },
-              ]}
-            />
-            <select className="select" style={{ width: 118, height: 32, fontSize: 12.5 }} value={sort} onChange={(e) => setSort(e.target.value)}>
-              <option value="default">{t("默认排序")}</option>
-              <option value="ratio">{t("倍率最低")}</option>
-              <option value="usage">{t("调用最多")}</option>
-              <option value="name">{t("名称 A-Z")}</option>
-            </select>
-            <div className="row" style={{ gap: 2, padding: 2, border: "1px solid var(--border)", borderRadius: 9 }}>
-              <button className="btn btn-sm btn-icon" style={{ border: "none", background: layout === "grid" ? "var(--primary-soft)" : "transparent" }} onClick={() => setLayout("grid")}>
-                <Grid2x2 size={13} />
-              </button>
-              <button className="btn btn-sm btn-icon" style={{ border: "none", background: layout === "list" ? "var(--primary-soft)" : "transparent" }} onClick={() => setLayout("list")}>
-                <List size={13} />
-              </button>
-            </div>
-            <button className="btn btn-sm btn-icon" onClick={load} title={t("刷新")}>
-              <RefreshCw size={13} />
-            </button>
+          <div>
+            <b>{String(vendors.length).padStart(2, "0")}</b>
+            <span>{lang === "zh" ? "供应商" : "Vendors"}</span>
+          </div>
+          <div>
+            <b>{fmtCtx(maxCtx)}</b>
+            <span>{lang === "zh" ? "最长上下文" : "Max context"}</span>
           </div>
         </div>
-      </Card>
+      </header>
 
-      {loading ? (
-        <div style={{ padding: 60, textAlign: "center", color: "var(--muted)" }}>{t("加载中…")}</div>
-      ) : list.length === 0 ? (
-        <Card><Empty text={t("没有匹配的模型")} hint={t("换个关键词或切换供应商筛选试试")} /></Card>
-      ) : (
-        <div className={`grid ${layout === "grid" ? "g2" : ""}`} style={{ gap: layout === "grid" ? 18 : 12 }}>
-          {list.map((m) => {
-            const badge = discount(m.ratio);
-            const endpoints = (m.endpoints ?? "").split(",").map((s) => s.trim()).filter(Boolean);
-            const uptime = 99.9 - (Number(m.avgLatencyMs ?? 0) > 3000 ? 0.5 : 0.02);
-            return (
-              <Card key={m.id} style={{ padding: 18 }}>
-                <div className="between" style={{ alignItems: "flex-start", gap: 12 }}>
-                  <div className="row" style={{ gap: 10, alignItems: "flex-start" }}>
-                    <span
-                      style={{
-                        width: 38, height: 38, borderRadius: 11, display: "grid", placeItems: "center",
-                        background: "linear-gradient(135deg, #fef3c7, #fde68a)", color: "#b45309", flexShrink: 0,
+      <div className="mdl-body">
+        <aside className="mdl-rail">
+          <div className="rail-block">
+            <div className="rail-title">{lang === "zh" ? "供应商" : "Vendor"}</div>
+            <button className="rail-item" data-on={vendor === "all"} onClick={() => setVendor("all")}>
+              <span>{lang === "zh" ? "全部" : "All"}</span>
+              <b>{models.length}</b>
+            </button>
+            {vendors.map((v) => (
+              <button key={v} className="rail-item" data-on={vendor === v} onClick={() => setVendor(v)}>
+                <span>{v}</span>
+                <b>{models.filter((m) => m.vendor === v).length}</b>
+              </button>
+            ))}
+          </div>
+
+          <div className="rail-block">
+            <div className="rail-title">
+              {lang === "zh" ? "能力" : "Capability"}
+              {caps.length ? (
+                <button className="rail-clear" onClick={() => setCaps([])}>
+                  {lang === "zh" ? "清除" : "Clear"}
+                </button>
+              ) : null}
+            </div>
+            <div className="rail-caps">
+              {CAP_FILTERS.map((c) => (
+                <button key={c} className="cap-toggle" data-on={caps.includes(c)} onClick={() => toggleCap(c)}>
+                  {CAP_META[c][lang]}
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="rail-block">
+            <div className="rail-title">{lang === "zh" ? "计价单位" : "Unit"}</div>
+            <div className="rail-unit">
+              <button data-on={unit === "1M"} onClick={() => setUnit("1M")}>
+                / 1M
+              </button>
+              <button data-on={unit === "1K"} onClick={() => setUnit("1K")}>
+                / 1K
+              </button>
+            </div>
+          </div>
+        </aside>
+
+        <div className="mdl-main">
+          <div className="mdl-bar">
+            <div className="mdl-search">
+              <Search size={15} />
+              <input
+                value={q}
+                onChange={(e) => setQ(e.target.value)}
+                placeholder={
+                  lang === "zh" ? "搜模型、能力或场景，例如「重构」「长文」" : "Search models, skills or use cases"
+                }
+              />
+              {q ? (
+                <button onClick={() => setQ("")} aria-label="clear">
+                  <X size={13} />
+                </button>
+              ) : null}
+            </div>
+            <div className="mdl-bar-right">
+              <select
+                className="select"
+                style={{ width: 128, height: 34, fontSize: 12.5 }}
+                value={sort}
+                onChange={(e) => setSort(e.target.value as typeof sort)}
+              >
+                <option value="reco">{lang === "zh" ? "推荐排序" : "Recommended"}</option>
+                <option value="price">{lang === "zh" ? "输入价低" : "Cheapest"}</option>
+                <option value="ctx">{lang === "zh" ? "上下文大" : "Largest context"}</option>
+                <option value="latency">{lang === "zh" ? "延迟低" : "Lowest latency"}</option>
+              </select>
+              <button className="btn btn-sm btn-icon" onClick={load} title={t("刷新")}>
+                <RefreshCw size={13} />
+              </button>
+            </div>
+          </div>
+
+          <div className="mdl-colhead">
+            <span>{lang === "zh" ? "模型" : "Model"}</span>
+            <span className="c-caps">{lang === "zh" ? "能力" : "Skills"}</span>
+            <span className="c-ctx">{lang === "zh" ? "上下文" : "Context"}</span>
+            <span className="c-price">{lang === "zh" ? "输入 / 输出" : "In / Out"}</span>
+          </div>
+
+          {loading ? (
+            <div className="mdl-loading">{t("加载中…")}</div>
+          ) : list.length === 0 ? (
+            <div className="mdl-empty">
+              <b>{lang === "zh" ? "没有符合条件的模型" : "No model matches"}</b>
+              <span>
+                {lang === "zh" ? "放宽能力筛选，或换个关键词试试" : "Loosen the filters or try another keyword"}
+              </span>
+            </div>
+          ) : (
+            <div className="mdl-list">
+              {list.map((m) => {
+                const p = resolveProfile(m.name);
+                const mark = VENDOR_MARK[m.vendor] ?? { glyph: m.vendor.slice(0, 1), tone: "misc" };
+                const picked = compare.includes(m.id);
+                return (
+                  <div
+                    key={m.id}
+                    className="mrow"
+                    data-picked={picked}
+                    role="button"
+                    tabIndex={0}
+                    onClick={() => setDetail(m)}
+                    onKeyDown={(e) => e.key === "Enter" && setDetail(m)}
+                  >
+                    <span className="mrow-mark" data-tone={mark.tone}>
+                      {mark.glyph}
+                    </span>
+                    <div className="mrow-id">
+                      <div className="mrow-name">
+                        <span>{m.name}</span>
+                        {p?.aliasOf ? <i className="mrow-tag">{lang === "zh" ? "别名" : "alias"}</i> : null}
+                      </div>
+                      <div className="mrow-tagline">{p?.tagline[lang] ?? m.description}</div>
+                    </div>
+                    <div className="mrow-caps c-caps">
+                      {(p?.caps ?? []).slice(0, 3).map((c) => (
+                        <span key={c}>{CAP_META[c][lang]}</span>
+                      ))}
+                    </div>
+                    <div className="mrow-ctx c-ctx">{fmtCtx(m.contextLimit ?? 0)}</div>
+                    <div className="mrow-price c-price">
+                      <b>{price(Number(m.inputPrice ?? 0))}</b>
+                      <span>/ {price(Number(m.outputPrice ?? 0))}</span>
+                    </div>
+                    <button
+                      className="mrow-pick"
+                      data-on={picked}
+                      title={lang === "zh" ? "加入对比" : "Add to compare"}
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        toggleCompare(m.id);
                       }}
                     >
-                      <Sun size={19} />
-                    </span>
-                    <div>
-                      <div className="row" style={{ gap: 6, flexWrap: "wrap" }}>
-                        <span className="mono" style={{ fontSize: 14.5, fontWeight: 700, color: "var(--fg)" }}>{m.name}</span>
-                        {badge ? <span className="chip chip-pink">{badge}</span> : null}
-                      </div>
-                      <div className="row" style={{ gap: 6, marginTop: 5 }}>
-                        <span className={`chip ${VENDOR_TONE[m.vendor] ?? "chip-blue"}`}>{t(m.vendor)}</span>
-                        <span className="chip">{t(m.groupName)}</span>
-                      </div>
-                    </div>
-                  </div>
-                  <span className="chip chip-teal" style={{ flexShrink: 0 }}>{m.contextLimit ? t("{n}K 上下文", { n: Math.round(m.contextLimit / 1000) }) : t("标准上下文")}</span>
-                </div>
-
-                <p style={{ margin: "12px 0 12px", fontSize: 12.5, color: "var(--muted)", lineHeight: 1.6, minHeight: 38 }}>
-                  {t(m.description ?? "") || t("{v} 提供的主力模型，支持流式输出与工具调用。", { v: m.vendor })}
-                </p>
-
-                <div className="row" style={{ gap: 6, marginBottom: 12 }}>
-                  <span className="chip chip-green">{t("按量计费")}</span>
-                  <span className="chip">{t("动态计费")}</span>
-                </div>
-
-                <div className="grid g3" style={{ gap: 8, padding: "10px 12px", borderRadius: 10, background: "var(--card2)", marginBottom: 12 }}>
-                  {[
-                    { k: t("输入"), v: m.inputPrice },
-                    { k: t("输出"), v: m.outputPrice },
-                    { k: t("缓存"), v: m.cachePrice },
-                  ].map((p) => (
-                    <div key={p.k}>
-                      <div style={{ fontSize: 11, color: "var(--muted2)" }}>{p.k}</div>
-                      <div className="num" style={{ fontSize: 13.5, fontWeight: 650, color: "var(--fg)" }}>
-                        ${price(Number(p.v ?? 0))}
-                      </div>
-                      <div style={{ fontSize: 10, color: "var(--muted2)" }}>/{unit}</div>
-                    </div>
-                  ))}
-                </div>
-
-                <div className="row" style={{ gap: 6, flexWrap: "wrap", marginBottom: 12 }}>
-                  <span className="chip chip-green">{t(m.groupName)} ×{Number(m.ratio).toFixed(2)}</span>
-                  {endpoints.slice(0, 2).map((e, i) => (
-                    <span key={e} className={`chip ${i === 0 ? "chip-purple" : "chip-blue"}`}>{e}</span>
-                  ))}
-                  {endpoints.length > 2 ? <span className="chip">+{endpoints.length - 2}</span> : null}
-                </div>
-
-                <div style={{ paddingTop: 12, borderTop: "1px solid var(--border-soft)" }}>
-                  <div className="between" style={{ gap: 8 }}>
-                    <div className="row" style={{ gap: 8, fontSize: 11.5, color: "var(--muted)", flexWrap: "wrap" }}>
-                      <span className="row" style={{ gap: 4 }}><span className="live-dot" /> {t("状态")} {uptime.toFixed(2)}%</span>
-                      <span>{t("延迟")} <b className="num" style={{ color: "var(--fg2)" }}>{((m.avgLatencyMs ?? 0) / 1000).toFixed(2)}s</b></span>
-                      <span>{t("吞吐")} <b className="num" style={{ color: "var(--fg2)" }}>{m.tokensPerSec ?? 0}t/s</b></span>
-                    </div>
-                    <button className="btn btn-sm" onClick={() => setDetail(m)} style={{ flexShrink: 0 }}>
-                      {t("详情")} <ArrowRight size={12} />
+                      {picked ? <Check size={12} /> : <ArrowUpRight size={12} />}
                     </button>
                   </div>
-                  <div style={{ height: 3, borderRadius: 3, marginTop: 8, background: "var(--card2)", overflow: "hidden" }}>
-                    <div style={{ width: `${uptime}%`, height: "100%", background: "linear-gradient(90deg,#34d399,#0d9488)" }} />
-                  </div>
-                </div>
-              </Card>
-            );
-          })}
-        </div>
-      )}
+                );
+              })}
+            </div>
+          )}
 
-      <Modal open={!!detail} title={detail?.name ?? t("模型详情")} onClose={() => setDetail(null)} width={620}>
-        {detail ? (
-          <div className="stack" style={{ gap: 14 }}>
-            <div className="row" style={{ gap: 8, flexWrap: "wrap" }}>
-              <span className="chip chip-teal">{detail.vendor}</span>
-              <span className="chip chip-green">{detail.groupName} ×{Number(detail.ratio).toFixed(2)}</span>
-              {(detail.endpoints ?? "").split(",").filter(Boolean).map((e) => (
-                <span key={e} className="chip">{e.trim()}</span>
+          <p className="mdl-foot">
+            {lang === "zh"
+              ? `价格单位：美元 / ${unit} tokens。所有模型共享同一把密钥，切换模型只需改请求里的 model 字段。`
+              : `Prices in USD per ${unit} tokens. One key for all models — switch by changing the model field.`}
+          </p>
+        </div>
+      </div>
+
+      {compare.length > 0 ? (
+        <div className="cmp-bar">
+          <span>{lang === "zh" ? `已选 ${compare.length} / 3` : `${compare.length} / 3 selected`}</span>
+          <div className="cmp-thumbs">
+            {compareRows.map((m) => (
+              <button key={m.id} onClick={() => toggleCompare(m.id)} title={m.name}>
+                {m.name.slice(0, 2)}
+                <X size={10} />
+              </button>
+            ))}
+          </div>
+          <button className="btn btn-sm btn-primary" disabled={compare.length < 2} onClick={() => setComparing(true)}>
+            {lang === "zh" ? "并排对比" : "Compare"}
+          </button>
+        </div>
+      ) : null}
+    </AppShell>
+  );
+}
+
+/* ───────────────────────────── 详情（页内视图） ───────────────────────────── */
+
+function RatingBars({ p }: { p: ModelProfile }) {
+  const { lang } = useI18n();
+  const rows = [
+    ["reasoning", lang === "zh" ? "推理" : "Reasoning"],
+    ["coding", lang === "zh" ? "代码" : "Coding"],
+    ["chinese", lang === "zh" ? "中文" : "Chinese"],
+    ["speed", lang === "zh" ? "速度" : "Speed"],
+    ["value", lang === "zh" ? "性价比" : "Value"],
+  ] as const;
+  return (
+    <div className="rate-list">
+      {rows.map(([k, label]) => (
+        <div className="rate-row" key={k}>
+          <span>{label}</span>
+          <div className="rate-bar">
+            <i style={{ width: `${(p.rating[k] / 5) * 100}%` }} />
+          </div>
+          <b>{p.rating[k].toFixed(1)}</b>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function CodeBlock({ model }: { model: Model }) {
+  const { lang } = useI18n();
+  const [tab, setTab] = useState<"curl" | "python" | "node">("curl");
+  const [copied, setCopied] = useState(false);
+
+  const baseUrl = `${GATEWAY_BASE_URL || "https://api.aipassly.com"}/v1`;
+  const snippets: Record<string, string> = {
+    curl: `curl ${baseUrl}/chat/completions \\
+  -H "Authorization: Bearer $STARFLOW_KEY" \\
+  -H "Content-Type: application/json" \\
+  -d '{
+    "model": "${model.name}",
+    "stream": true,
+    "messages": [{"role": "user", "content": "你好"}]
+  }'`,
+    python: `from openai import OpenAI
+
+client = OpenAI(base_url="${baseUrl}", api_key=os.environ["STARFLOW_KEY"])
+
+stream = client.chat.completions.create(
+    model="${model.name}",
+    messages=[{"role": "user", "content": "你好"}],
+    stream=True,
+)
+
+for chunk in stream:
+    print(chunk.choices[0].delta.content or "", end="")`,
+    node: `import OpenAI from "openai";
+
+const client = new OpenAI({
+  baseURL: "${baseUrl}",
+  apiKey: process.env.STARFLOW_KEY,
+});
+
+const stream = await client.chat.completions.create({
+  model: "${model.name}",
+  messages: [{ role: "user", content: "你好" }],
+  stream: true,
+});`,
+  };
+
+  const copy = async () => {
+    await navigator.clipboard.writeText(snippets[tab]);
+    setCopied(true);
+    setTimeout(() => setCopied(false), 1400);
+  };
+
+  return (
+    <div>
+      <div className="code-tabs">
+        {(["curl", "python", "node"] as const).map((k) => (
+          <button key={k} data-on={tab === k} onClick={() => setTab(k)}>
+            {k}
+          </button>
+        ))}
+        <button className="code-copy" onClick={copy}>
+          {copied ? <Check size={12} /> : <Copy size={12} />}
+          {copied ? (lang === "zh" ? "已复制" : "Copied") : lang === "zh" ? "复制" : "Copy"}
+        </button>
+      </div>
+      <pre className="code-block">{snippets[tab]}</pre>
+    </div>
+  );
+}
+
+function ModelDetail({ model, onBack }: { model: Model; onBack: () => void }) {
+  const { lang, t } = useI18n();
+  const [unit, setUnit] = useState<"1M" | "1K">("1M");
+  const p = resolveProfile(model.name);
+  const mark = VENDOR_MARK[model.vendor] ?? { glyph: model.vendor.slice(0, 1), tone: "misc" };
+  const [inTok, setInTok] = useState(2000);
+  const [outTok, setOutTok] = useState(600);
+
+  const unitPrice = (v: number) => (unit === "1M" ? Number(v ?? 0) : Number(v ?? 0) / 1000);
+  const inCost = (inTok * Number(model.inputPrice ?? 0)) / 1_000_000;
+  const outCost = (outTok * Number(model.outputPrice ?? 0)) / 1_000_000;
+
+  return (
+    <div className="dtl">
+      <button className="dtl-back" onClick={onBack}>
+        <ArrowLeft size={14} /> {lang === "zh" ? "模型矩阵" : "Model matrix"}
+      </button>
+
+      <header className="dtl-head">
+        <span className="mrow-mark" data-tone={mark.tone}>
+          {mark.glyph}
+        </span>
+        <div className="dtl-id">
+          <div className="dtl-name">
+            {model.name}
+            {p?.aliasOf ? <i className="mrow-tag">{lang === "zh" ? "别名" : "alias"}</i> : null}
+          </div>
+          <div className="dtl-meta">
+            {p?.family[lang] ?? model.vendor} · {model.groupName} ·{" "}
+            {p?.specs.release ?? "—"} {lang === "zh" ? "上线" : "release"}
+          </div>
+        </div>
+        <div className="dtl-headcaps">
+          {(p?.caps ?? []).map((c) => (
+            <span key={c}>{CAP_META[c][lang]}</span>
+          ))}
+        </div>
+      </header>
+
+      <p className="dtl-tagline">{p?.tagline[lang] ?? model.description}</p>
+
+      {p?.aliasOf ? (
+        <div className="sheet-alias">
+          {lang === "zh"
+            ? `兼容别名：请求按同一倍率路由到 ${p.aliasOf}，计费与限流由目标模型决定。`
+            : `Alias — routes to ${p.aliasOf} at the same rate.`}
+        </div>
+      ) : null}
+
+      <div className="dtl-grid">
+        <div className="dtl-main">
+          <section className="sheet-sec">
+            <h4>{lang === "zh" ? "这个模型强在哪" : "Where it shines"}</h4>
+            <p className="dtl-prose">{p?.summary[lang] ?? model.description}</p>
+          </section>
+
+          {p ? (
+            <section className="sheet-sec">
+              <h4>{lang === "zh" ? "平台评分" : "Platform rating"}</h4>
+              <RatingBars p={p} />
+            </section>
+          ) : null}
+
+          <section className="sheet-sec">
+            <h4>{lang === "zh" ? "典型用法" : "Typical use"}</h4>
+            <ul className="dtl-uses">
+              {(p?.bestFor ?? []).map((u) => (
+                <li key={u.zh}>{u[lang]}</li>
               ))}
-            </div>
-            <p style={{ margin: 0, fontSize: 13, color: "var(--muted)", lineHeight: 1.7 }}>{detail.description}</p>
-            <div className="grid g3" style={{ gap: 10 }}>
-              {[
-                { k: t("输入价格"), v: detail.inputPrice },
-                { k: t("输出价格"), v: detail.outputPrice },
-                { k: t("缓存价格"), v: detail.cachePrice },
-              ].map((p) => (
-                <div key={p.k} style={{ padding: 12, borderRadius: 10, background: "var(--card2)" }}>
-                  <div style={{ fontSize: 11.5, color: "var(--muted2)" }}>{p.k}</div>
-                  <div className="num" style={{ fontSize: 15, fontWeight: 700 }}>${price(Number(p.v ?? 0))}<span style={{ fontSize: 11, fontWeight: 400, color: "var(--muted2)" }}> / 1M tokens</span></div>
-                </div>
-              ))}
-            </div>
-            <div>
-              <div className="label">{t("调用示例")}</div>
-              <div className="row" style={{ gap: 8, padding: 12, borderRadius: 10, background: "var(--card2)", border: "1px solid var(--border)" }}>
-                <code className="mono" style={{ fontSize: 11.5, flex: 1, whiteSpace: "pre-wrap", color: "var(--fg2)" }}>
-{`curl https://api.example.com/v1/chat/completions \\
-  -H "Authorization: Bearer sk-..." \\
-  -d '{"model":"${detail.name}","stream":true,
-       "messages":[{"role":"user","content":"hi"}]}'`}
-                </code>
-                <CopyButton text={`curl https://api.example.com/v1/chat/completions -H "Authorization: Bearer sk-..." -d '{"model":"${detail.name}","messages":[{"role":"user","content":"hi"}]}'`} className="btn btn-sm btn-icon" />
+            </ul>
+          </section>
+
+          <section className="sheet-sec">
+            <h4>{lang === "zh" ? "规格" : "Specs"}</h4>
+            <div className="dtl-specs">
+              <div>
+                <span>{lang === "zh" ? "上下文窗口" : "Context"}</span>
+                <b>{fmtCtx(model.contextLimit ?? 0)}</b>
+              </div>
+              <div>
+                <span>{lang === "zh" ? "最大输出" : "Max output"}</span>
+                <b>{fmtCtx(p?.specs.maxOutput ?? 0)}</b>
+              </div>
+              <div>
+                <span>{lang === "zh" ? "知识截止" : "Knowledge"}</span>
+                <b>{p?.specs.knowledge ?? "—"}</b>
+              </div>
+              <div>
+                <span>{lang === "zh" ? "输入模态" : "Input"}</span>
+                <b>{p?.specs.input[lang] ?? "文本"}</b>
+              </div>
+              <div>
+                <span>{lang === "zh" ? "输出模态" : "Output"}</span>
+                <b>{p?.specs.output[lang] ?? "文本"}</b>
+              </div>
+              <div>
+                <span>{lang === "zh" ? "语言" : "Languages"}</span>
+                <b>{p?.specs.languages[lang] ?? "中 / 英"}</b>
+              </div>
+              <div>
+                <span>{lang === "zh" ? "限流" : "Rate limit"}</span>
+                <b>{p?.specs.limit ?? "—"}</b>
+              </div>
+              <div>
+                <span>{lang === "zh" ? "实时延迟" : "Latency"}</span>
+                <b>{((model.avgLatencyMs ?? 0) / 1000).toFixed(2)}s</b>
               </div>
             </div>
+            {p?.notes[lang] ? <div className="sheet-notes">{p.notes[lang]}</div> : null}
+          </section>
+
+          <section className="sheet-sec">
+            <h4>{lang === "zh" ? "接入代码" : "Integration"}</h4>
+            <CodeBlock model={model} />
+            <p className="sheet-hint">
+              {lang === "zh"
+                ? "把 base_url 指向本站即可复用官方 SDK，模型名以上方为准。"
+                : "Point base_url here to reuse the official SDK; model name as shown above."}
+            </p>
+          </section>
+        </div>
+
+        <aside className="dtl-side">
+          <div className="dtl-pricebox">
+            <div className="dtl-pb-head">
+              <span>{lang === "zh" ? "计费" : "Pricing"}</span>
+              <div className="rail-unit" style={{ width: 108 }}>
+                <button data-on={unit === "1M"} onClick={() => setUnit("1M")}>
+                  /1M
+                </button>
+                <button data-on={unit === "1K"} onClick={() => setUnit("1K")}>
+                  /1K
+                </button>
+              </div>
+            </div>
+            <div className="dtl-pb-row">
+              <span>{lang === "zh" ? "输入" : "Input"}</span>
+              <b>${money(unitPrice(Number(model.inputPrice ?? 0)))}</b>
+            </div>
+            <div className="dtl-pb-row">
+              <span>{lang === "zh" ? "输出" : "Output"}</span>
+              <b>${money(unitPrice(Number(model.outputPrice ?? 0)))}</b>
+            </div>
+            <div className="dtl-pb-row">
+              <span>{lang === "zh" ? "缓存命中" : "Cached"}</span>
+              <b>${money(unitPrice(Number(model.cachePrice ?? 0)))}</b>
+            </div>
+
+            <div className="dtl-calc">
+              <label>
+                <span>{lang === "zh" ? "输入 tokens" : "Input tokens"}</span>
+                <input
+                  className="input"
+                  type="number"
+                  min={0}
+                  value={inTok}
+                  onChange={(e) => setInTok(Math.max(0, Number(e.target.value)))}
+                />
+              </label>
+              <label>
+                <span>{lang === "zh" ? "输出 tokens" : "Output tokens"}</span>
+                <input
+                  className="input"
+                  type="number"
+                  min={0}
+                  value={outTok}
+                  onChange={(e) => setOutTok(Math.max(0, Number(e.target.value)))}
+                />
+              </label>
+            </div>
+            <div className="dtl-total">
+              <span>{lang === "zh" ? "单次调用约" : "Per call"}</span>
+              <b>${(inCost + outCost).toFixed(5)}</b>
+            </div>
+
+            <Link
+              href="/keys"
+              className="btn btn-sm btn-primary"
+              style={{ width: "100%", height: 38, marginTop: 14, display: "flex" }}
+            >
+              {lang === "zh" ? "用它创建一枚密钥" : "Create a key for this model"}
+            </Link>
           </div>
-        ) : null}
-      </Modal>
-    </AppShell>
+
+          <div className="dtl-live">
+            <div className="between">
+              <span className="row" style={{ gap: 6, fontSize: 11.5, color: "var(--muted)" }}>
+                <span className="live-dot" /> {lang === "zh" ? "实时状态" : "Live"}
+              </span>
+              <span className="mono" style={{ fontSize: 10.5, color: "var(--muted2)" }}>
+                {model.tokensPerSec ?? 0} t/s
+              </span>
+            </div>
+            <div className="dtl-live-bar">
+              <i style={{ width: `${Math.min(100, Math.max(6, (model.tokensPerSec ?? 0) / 1.2))}%` }} />
+            </div>
+            <div className="dtl-live-foot">
+              <span>{t("延迟")} {((model.avgLatencyMs ?? 0) / 1000).toFixed(2)}s</span>
+              <span>{lang === "zh" ? "近 24 小时" : "last 24h"}</span>
+            </div>
+          </div>
+        </aside>
+      </div>
+    </div>
+  );
+}
+
+/* ───────────────────────────── 对比（页内视图） ───────────────────────────── */
+
+function CompareView({
+  rows,
+  unit,
+  price,
+  onBack,
+}: {
+  rows: Model[];
+  unit: "1M" | "1K";
+  price: (v: number) => string;
+  onBack: () => void;
+}) {
+  const { lang } = useI18n();
+  const metrics: { k: string; v: (m: Model) => string }[] = [
+    { k: lang === "zh" ? "上下文" : "Context", v: (m) => fmtCtx(m.contextLimit ?? 0) },
+    { k: lang === "zh" ? `输入 / ${unit}` : `In / ${unit}`, v: (m) => `$${price(Number(m.inputPrice ?? 0))}` },
+    { k: lang === "zh" ? `输出 / ${unit}` : `Out / ${unit}`, v: (m) => `$${price(Number(m.outputPrice ?? 0))}` },
+    { k: lang === "zh" ? "缓存" : "Cache", v: (m) => `$${price(Number(m.cachePrice ?? 0))}` },
+    { k: lang === "zh" ? "推理" : "Reasoning", v: (m) => resolveProfile(m.name)?.rating.reasoning.toFixed(1) ?? "—" },
+    { k: lang === "zh" ? "代码" : "Coding", v: (m) => resolveProfile(m.name)?.rating.coding.toFixed(1) ?? "—" },
+    { k: lang === "zh" ? "中文" : "Chinese", v: (m) => resolveProfile(m.name)?.rating.chinese.toFixed(1) ?? "—" },
+    { k: lang === "zh" ? "速度" : "Speed", v: (m) => resolveProfile(m.name)?.rating.speed.toFixed(1) ?? "—" },
+    { k: lang === "zh" ? "性价比" : "Value", v: (m) => resolveProfile(m.name)?.rating.value.toFixed(1) ?? "—" },
+    { k: lang === "zh" ? "适合" : "Best for", v: (m) => resolveProfile(m.name)?.bestFor[0]?.[lang] ?? "—" },
+  ];
+
+  return (
+    <div className="dtl">
+      <button className="dtl-back" onClick={onBack}>
+        <ArrowLeft size={14} /> {lang === "zh" ? "模型矩阵" : "Model matrix"}
+      </button>
+      <header className="dtl-head">
+        <div className="dtl-id">
+          <div className="dtl-name">{lang === "zh" ? `${rows.length} 个模型并排` : `${rows.length} models side by side`}</div>
+          <div className="dtl-meta">
+            {lang === "zh" ? "同一把密钥、同一套参数，差异只在能力与单价" : "Same key, same params — only capability and price differ"}
+          </div>
+        </div>
+      </header>
+
+      <div className="cmp-grid" style={{ gridTemplateColumns: `140px repeat(${rows.length}, minmax(0, 1fr))` }}>
+        <div className="cmp-cell cmp-label" />
+        {rows.map((m) => (
+          <div className="cmp-cell cmp-model" key={m.id}>
+            <span className="mrow-mark" data-tone={(VENDOR_MARK[m.vendor] ?? { tone: "misc" }).tone}>
+              {(VENDOR_MARK[m.vendor] ?? { glyph: m.vendor.slice(0, 1) }).glyph}
+            </span>
+            <b>{m.name}</b>
+          </div>
+        ))}
+        {metrics.map((row) => (
+          <Fragment key={row.k}>
+            <div className="cmp-cell cmp-label">{row.k}</div>
+            {rows.map((m) => (
+              <div className="cmp-cell" key={m.id}>
+                {row.v(m)}
+              </div>
+            ))}
+          </Fragment>
+        ))}
+      </div>
+    </div>
   );
 }

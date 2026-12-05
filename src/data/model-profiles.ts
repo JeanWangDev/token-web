@@ -1,0 +1,269 @@
+/**
+ * 模型资料库
+ * 平台侧的编辑口径描述：用于模型矩阵列表与详情抽屉。
+ * 价格 / 上下文等硬数据一律以接口返回为准，这里只补充「这个模型适合干什么」。
+ */
+
+export type CapKey = "reasoning" | "coding" | "vision" | "tools" | "long" | "json" | "cheap" | "fast";
+
+export const CAP_META: Record<CapKey, { zh: string; en: string }> = {
+  reasoning: { zh: "深度推理", en: "Reasoning" },
+  coding: { zh: "代码", en: "Coding" },
+  vision: { zh: "图像理解", en: "Vision" },
+  tools: { zh: "工具调用", en: "Tool use" },
+  long: { zh: "长上下文", en: "Long context" },
+  json: { zh: "结构化输出", en: "JSON mode" },
+  cheap: { zh: "低成本", en: "Low cost" },
+  fast: { zh: "低延迟", en: "Low latency" },
+};
+
+export type Bi = { zh: string; en: string };
+
+export interface ModelProfile {
+  /** 匹配前缀，长的优先 */
+  key: string;
+  family: Bi;
+  tagline: Bi;
+  summary: Bi;
+  /** 典型用法，3–5 条 */
+  bestFor: Bi[];
+  /** 平台评分，0–5，仅作横向比较 */
+  rating: { reasoning: number; coding: number; chinese: number; speed: number; value: number };
+  caps: CapKey[];
+  specs: {
+    maxOutput: number;
+    knowledge: string;
+    release: string;
+    input: Bi;
+    output: Bi;
+    languages: Bi;
+    limit: string;
+  };
+  notes: Bi;
+  /** 别名模型：实际路由目标 */
+  aliasOf?: string;
+}
+
+const P: ModelProfile[] = [
+  {
+    key: "qwen4-max",
+    family: { zh: "通义 · 旗舰", en: "Qwen · Flagship" },
+    tagline: { zh: "复杂推理与代码重构的主力档", en: "Flagship for hard reasoning and refactors" },
+    summary: {
+      zh: "通义系列当前最强的旗舰档，面向多步推理、跨文件代码修改和长材料分析。它对超长输入做了分段注意力优化，几百页文档里关键条款的召回明显好于轻量档；工具调用遵循 OpenAI function calling 协议，多轮编排时参数漂移小。预算允许时，适合作为生产环境的默认「重活」模型。",
+      en: "The strongest Qwen tier: multi-step reasoning, cross-file refactors and long-document analysis. Segmented attention keeps key clauses retrievable across hundreds of pages, and OpenAI-style function calling stays stable across multi-turn tool loops.",
+    },
+    bestFor: [
+      { zh: "跨文件的重构与缺陷定位", en: "Cross-file refactors and bug hunting" },
+      { zh: "合同 / 标书 / 研报的长文审阅", en: "Contract, tender and research review" },
+      { zh: "多轮工具编排的 Agent 主脑", en: "Agent planner over multi-turn tools" },
+      { zh: "需要严格 JSON 的业务流转", en: "Strict JSON pipelines" },
+    ],
+    rating: { reasoning: 4.8, coding: 4.7, chinese: 4.9, speed: 3.6, value: 2.9 },
+    caps: ["reasoning", "coding", "long", "tools", "json", "vision"],
+    specs: {
+      maxOutput: 32768,
+      knowledge: "2025 Q4",
+      release: "2026-03",
+      input: { zh: "文本 / 图片", en: "Text / Image" },
+      output: { zh: "文本", en: "Text" },
+      languages: { zh: "中 / 英 / 多语种", en: "ZH / EN / multi" },
+      limit: "RPM 600 · 并发 20",
+    },
+    notes: {
+      zh: "长输入下首字延迟会随 token 数线性上升，交互式场景建议先做上下文裁剪；纯问答类请求用轻量档能省下 80% 以上成本。",
+      en: "Time-to-first-token grows with input length — trim context for chat UIs; use a light tier for simple Q&A to cut cost by 80%+.",
+    },
+  },
+  {
+    key: "qwen3.8-max",
+    family: { zh: "通义 · 上一代旗舰", en: "Qwen · Prev flagship" },
+    tagline: { zh: "价格更低的稳定旗舰", en: "Steady flagship at a lower price" },
+    summary: {
+      zh: "上一代旗舰，能力接近 qwen4-max，单价低一半左右，256K 上下文足够覆盖绝大多数业务文档。如果你的长尾任务已经在 4-max 上跑通，把它迁到这一档通常只掉几个点的准确率，账单却明显下来。",
+      en: "Previous flagship: close to qwen4-max in quality, roughly half the price, 256K context covers most real workloads. Migrating stable prompts here usually costs a few accuracy points and saves a lot of budget.",
+    },
+    bestFor: [
+      { zh: "已定型 Prompt 的批量生产", en: "Batch production on stable prompts" },
+      { zh: "中等长度文档问答", en: "Mid-length document QA" },
+      { zh: "成本敏感的线上客服", en: "Cost-sensitive support bots" },
+    ],
+    rating: { reasoning: 4.5, coding: 4.3, chinese: 4.7, speed: 3.9, value: 3.8 },
+    caps: ["reasoning", "coding", "long", "tools", "json"],
+    specs: {
+      maxOutput: 16384,
+      knowledge: "2025 Q2",
+      release: "2025-11",
+      input: { zh: "文本", en: "Text" },
+      output: { zh: "文本", en: "Text" },
+      languages: { zh: "中 / 英", en: "ZH / EN" },
+      limit: "RPM 600 · 并发 20",
+    },
+    notes: {
+      zh: "不支持图像输入；超过 200K 输入时建议压缩历史轮次。",
+      en: "No image input; compress history beyond 200K tokens.",
+    },
+  },
+  {
+    key: "qwen3.8-flash",
+    family: { zh: "通义 · 轻量", en: "Qwen · Light" },
+    tagline: { zh: "高并发批处理的性价比档", en: "Value tier for high-QPS batch" },
+    summary: {
+      zh: "主打吞吐和价格的轻量档，1M 上下文仍然给满，适合把「读一遍再分类 / 抽取 / 改写」这类任务铺到海量请求上。响应快、单元成本低，是长尾流量最经济的落点，但不适合承担需要多步自我校验的推理任务。",
+      en: "Built for throughput: full 1M context, tiny unit cost — ideal for read-then-classify/extract/rewrite at scale. Fast and cheap, but not for tasks needing self-verification loops.",
+    },
+    bestFor: [
+      { zh: "批量分类、抽取、清洗", en: "Bulk classify / extract / clean" },
+      { zh: "日志与工单的实时摘要", en: "Realtime log and ticket summaries" },
+      { zh: "RAG 的初筛与重写", en: "RAG pre-filter and rewrite" },
+    ],
+    rating: { reasoning: 3.4, coding: 3.3, chinese: 4.3, speed: 4.9, value: 4.9 },
+    caps: ["fast", "cheap", "long", "json", "tools"],
+    specs: {
+      maxOutput: 8192,
+      knowledge: "2025 Q2",
+      release: "2025-11",
+      input: { zh: "文本", en: "Text" },
+      output: { zh: "文本", en: "Text" },
+      languages: { zh: "中 / 英", en: "ZH / EN" },
+      limit: "RPM 1200 · 并发 40",
+    },
+    notes: {
+      zh: "复杂推理容易中途「跳步」，需要链路追踪的任务请升到 max 档。",
+      en: "Skips steps on complex reasoning — escalate to a max tier for chain-of-thought work.",
+    },
+  },
+  {
+    key: "deepseek-v4-pro",
+    family: { zh: "DeepSeek · 推理旗舰", en: "DeepSeek · Reasoning" },
+    tagline: { zh: "长任务与数学 / 代码推理", en: "Long tasks, math and code reasoning" },
+    summary: {
+      zh: "V4 系列的推理主力。回答前会先展开一段思维链，在数学证明、竞赛题、复杂 SQL 和长链路调试上优势明显；1M 上下文让它能一口气读完整个仓库的主要文件。代价是输出 token 更多、整体时延更高，更适合异步任务而不是实时对话。",
+      en: "V4 reasoning tier: emits a chain of thought before answering, strong on proofs, contest math, complex SQL and long debugging sessions. 1M context lets it read a whole repo's core files, at the cost of more output tokens and higher latency.",
+    },
+    bestFor: [
+      { zh: "数学 / 算法题的逐步求解", en: "Step-by-step math and algorithm work" },
+      { zh: "大型仓库的定位与重构", en: "Large-repo localization and refactor" },
+      { zh: "复杂 SQL 与数据校验", en: "Complex SQL and data validation" },
+      { zh: "异步跑批的深度分析", en: "Async deep analysis" },
+    ],
+    rating: { reasoning: 4.9, coding: 4.5, chinese: 4.5, speed: 3.2, value: 3.9 },
+    caps: ["reasoning", "coding", "long", "tools", "json"],
+    specs: {
+      maxOutput: 65536,
+      knowledge: "2025 Q3",
+      release: "2026-01",
+      input: { zh: "文本", en: "Text" },
+      output: { zh: "文本（含思维链）", en: "Text (with CoT)" },
+      languages: { zh: "中 / 英", en: "ZH / EN" },
+      limit: "RPM 300 · 并发 10",
+    },
+    notes: {
+      zh: "思维链会占用输出额度，请把 max_tokens 留够；实时对话场景建议关闭推理或用 flash。",
+      en: "Reasoning tokens bill as output — budget max_tokens accordingly; use flash for realtime chat.",
+    },
+  },
+  {
+    key: "deepseek-flash",
+    family: { zh: "DeepSeek · 轻量", en: "DeepSeek · Light" },
+    tagline: { zh: "便宜的 1M 上下文 + 图片输入", en: "Cheap 1M context with image input" },
+    summary: {
+      zh: "V4.1 的轻量版本，价格压到每百万输入 0.3 美元，却能吃下 1M 上下文并支持图片输入——扫描件、截图、报表都能直接丢进来。适合做文档理解的前置处理，把结构化结果再交给更贵的模型精修。",
+      en: "V4.1 light tier: $0.3 per 1M input tokens, 1M context and image input — screenshots, scans and reports go straight in. Good as a cheap pre-processing stage before a pricier model refines the result.",
+    },
+    bestFor: [
+      { zh: "截图 / 扫描件的文字与结构提取", en: "OCR-style extraction from screenshots" },
+      { zh: "超长文档的第一遍通读", en: "First pass over huge documents" },
+      { zh: "多模态数据的批量标注", en: "Bulk multimodal labeling" },
+    ],
+    rating: { reasoning: 3.6, coding: 3.4, chinese: 4.2, speed: 4.7, value: 4.9 },
+    caps: ["vision", "fast", "cheap", "long", "json"],
+    specs: {
+      maxOutput: 16384,
+      knowledge: "2025 Q3",
+      release: "2026-01",
+      input: { zh: "文本 / 图片", en: "Text / Image" },
+      output: { zh: "文本", en: "Text" },
+      languages: { zh: "中 / 英", en: "ZH / EN" },
+      limit: "RPM 900 · 并发 30",
+    },
+    notes: {
+      zh: "图像理解在密集表格上易丢列，关键字段建议二次校验。",
+      en: "Dense tables may lose columns — re-validate key fields.",
+    },
+  },
+  {
+    key: "deepseek-reasoner",
+    family: { zh: "DeepSeek · 兼容别名", en: "DeepSeek · Alias" },
+    tagline: { zh: "OpenAI 命名的兼容入口", en: "OpenAI-style compatibility entry" },
+    summary: {
+      zh: "沿用 OpenAI 命名习惯的兼容别名，请求会按同一倍率路由到 deepseek-v4-pro。已有代码里写死 deepseek-reasoner 的项目可以零改动接入，计费与限流跟目标模型一致。",
+      en: "OpenAI-style alias that routes 1:1 to deepseek-v4-pro at the same rate. Existing code that hardcodes deepseek-reasoner works without changes.",
+    },
+    bestFor: [
+      { zh: "迁移已有 OpenAI SDK 代码", en: "Migrating existing OpenAI SDK code" },
+      { zh: "保留旧模型名的多环境配置", en: "Keeping legacy model names per environment" },
+    ],
+    rating: { reasoning: 4.9, coding: 4.5, chinese: 4.5, speed: 3.2, value: 3.9 },
+    caps: ["reasoning", "coding", "long", "tools"],
+    specs: {
+      maxOutput: 65536,
+      knowledge: "2025 Q3",
+      release: "2026-01",
+      input: { zh: "文本", en: "Text" },
+      output: { zh: "文本（含思维链）", en: "Text (with CoT)" },
+      languages: { zh: "中 / 英", en: "ZH / EN" },
+      limit: "同 deepseek-v4-pro",
+    },
+    notes: {
+      zh: "别名只做路由，参数与能力完全由目标模型决定。",
+      en: "Alias only routes; parameters and abilities come from the target model.",
+    },
+    aliasOf: "deepseek-v4-pro",
+  },
+  {
+    key: "deepseek-chat",
+    family: { zh: "DeepSeek · 兼容别名", en: "DeepSeek · Alias" },
+    tagline: { zh: "通用对话的兼容入口", en: "Compatibility entry for chat" },
+    summary: {
+      zh: "最常用的兼容别名，按同一倍率路由到 deepseek-flash。适合把原来指向 chat 的存量请求整体接过来，再逐步按任务类型分流到更合适的档位。",
+      en: "The most common alias, routed to deepseek-flash at the same rate. Great for absorbing legacy chat traffic first, then splitting by task type.",
+    },
+    bestFor: [
+      { zh: "存量 chat 请求平移", en: "Lifting legacy chat traffic" },
+      { zh: "灰度切换新模型的对照组", en: "A/B baseline while switching models" },
+    ],
+    rating: { reasoning: 3.6, coding: 3.4, chinese: 4.2, speed: 4.7, value: 4.9 },
+    caps: ["fast", "cheap", "long", "json"],
+    specs: {
+      maxOutput: 16384,
+      knowledge: "2025 Q3",
+      release: "2026-01",
+      input: { zh: "文本 / 图片", en: "Text / Image" },
+      output: { zh: "文本", en: "Text" },
+      languages: { zh: "中 / 英", en: "ZH / EN" },
+      limit: "同 deepseek-flash",
+    },
+    notes: {
+      zh: "别名只做路由，实际能力以 deepseek-flash 为准。",
+      en: "Routing only — abilities follow deepseek-flash.",
+    },
+    aliasOf: "deepseek-flash",
+  },
+];
+
+/** 按名称匹配（最长前缀优先），没有资料时返回 null */
+export function resolveProfile(name: string): ModelProfile | null {
+  const n = (name || "").toLowerCase();
+  const hit = [...P].sort((a, b) => b.key.length - a.key.length).find((p) => n.startsWith(p.key));
+  return hit ?? null;
+}
+
+export const VENDOR_MARK: Record<string, { glyph: string; tone: string }> = {
+  Alibaba: { glyph: "Q", tone: "qwen" },
+  DeepSeek: { glyph: "D", tone: "ds" },
+  OpenAI: { glyph: "O", tone: "openai" },
+  Anthropic: { glyph: "A", tone: "claude" },
+  Google: { glyph: "G", tone: "gemini" },
+  Meta: { glyph: "M", tone: "meta" },
+};
