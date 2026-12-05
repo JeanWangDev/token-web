@@ -259,6 +259,117 @@ export function resolveProfile(name: string): ModelProfile | null {
   return hit ?? null;
 }
 
+
+/* ───────────────────────── 厂商 / 性能 / 计费规则 ───────────────────────── */
+
+export interface VendorMeta {
+  zh: string;
+  en: string;
+  hq: Bi;
+  /** 上游区域，影响到国内的链路延迟 */
+  region: Bi;
+  docs: string;
+}
+
+export const VENDOR_META: Record<string, VendorMeta> = {
+  Alibaba: {
+    zh: "阿里云 · 通义",
+    en: "Alibaba Cloud · Qwen",
+    hq: { zh: "杭州", en: "Hangzhou" },
+    region: { zh: "cn-hangzhou / cn-beijing", en: "cn-hangzhou / cn-beijing" },
+    docs: "https://help.aliyun.com/zh/model-studio/",
+  },
+  DeepSeek: {
+    zh: "深度求索",
+    en: "DeepSeek",
+    hq: { zh: "杭州", en: "Hangzhou" },
+    region: { zh: "cn-east 主集群", en: "cn-east primary" },
+    docs: "https://api-docs.deepseek.com/",
+  },
+};
+
+/** 性能口径：参考值取厂商公开的典型区间，本站实测数据接入后会覆盖同名字段 */
+export interface PerfProfile {
+  ttftMs: number;
+  latencyMs: number;
+  tps: number;
+  successRate: number;
+  availability: number;
+  source: "vendor" | "measured";
+}
+
+const PERF: Record<string, PerfProfile> = {
+  "qwen4-max": { ttftMs: 640, latencyMs: 3600, tps: 62, successRate: 99.9, availability: 99.95, source: "vendor" },
+  "qwen3.8-max": { ttftMs: 540, latencyMs: 3200, tps: 70, successRate: 99.9, availability: 99.95, source: "vendor" },
+  "qwen3.8-flash": { ttftMs: 240, latencyMs: 1050, tps: 180, successRate: 99.95, availability: 99.99, source: "vendor" },
+  "deepseek-v4-pro": { ttftMs: 780, latencyMs: 4800, tps: 55, successRate: 99.8, availability: 99.9, source: "vendor" },
+  "deepseek-flash": { ttftMs: 300, latencyMs: 1400, tps: 150, successRate: 99.9, availability: 99.95, source: "vendor" },
+};
+
+export function resolvePerf(name: string): PerfProfile | null {
+  const p = resolveProfile(name);
+  if (p?.aliasOf) return PERF[p.aliasOf] ?? null;
+  return PERF[(name || "").toLowerCase()] ?? null;
+}
+
+/** 分时计费：按 UTC+8 自然时间切换，折扣在请求开始时判定 */
+export interface TimeRule {
+  type: "peak" | "offpeak";
+  window: string;
+  factor: number;
+  note: Bi;
+}
+
+export const TIME_RULES: TimeRule[] = [
+  {
+    type: "offpeak",
+    window: "00:00 – 08:00",
+    factor: 0.8,
+    note: { zh: "谷时 8 折，夜间批处理、离线标注最划算", en: "20% off — best for batch and offline jobs" },
+  },
+  {
+    type: "peak",
+    window: "08:00 – 24:00",
+    factor: 1,
+    note: { zh: "标准价，节假日按谷时计", en: "Standard rate; holidays billed at off-peak" },
+  },
+];
+
+/** 阶梯折扣：按自然月累计消费，达到次日 00:00 生效 */
+export const MONTHLY_TIERS: { from: number; factor: number }[] = [
+  { from: 500, factor: 0.98 },
+  { from: 2000, factor: 0.95 },
+  { from: 5000, factor: 0.9 },
+];
+
+/** 计费细则：与「为什么这笔钱这么算」一一对应 */
+export const BILLING_RULES: Bi[] = [
+  {
+    zh: "计费单位是每 1M tokens，实际用量按 1K 向上取整（不足 1K 按 1K 计）",
+    en: "Priced per 1M tokens; usage rounded up to the nearest 1K",
+  },
+  {
+    zh: "输入、输出分开计价；思维链与工具调用参数计入输出",
+    en: "Input and output are billed separately; CoT and tool-call args count as output",
+  },
+  {
+    zh: "缓存命中按缓存价计，仅对同一前缀 5 分钟内的重复上下文生效",
+    en: "Cache hits are billed at the cached rate for repeated prefixes within 5 minutes",
+  },
+  {
+    zh: "我方原因导致的 5xx、超时不计费；上游失败自动重试，重试部分不重复计费",
+    en: "5xx and timeouts on our side are free; upstream retries are not double billed",
+  },
+  {
+    zh: "流式请求中途断开，按已生成并回传的 token 计",
+    en: "Interrupted streams are billed for tokens already delivered",
+  },
+  {
+    zh: "余额为 0 时直接返回 402，不产生欠费",
+    en: "Zero balance returns 402 — no overdraft",
+  },
+];
+
 export const VENDOR_MARK: Record<string, { glyph: string; tone: string }> = {
   Alibaba: { glyph: "Q", tone: "qwen" },
   DeepSeek: { glyph: "D", tone: "ds" },

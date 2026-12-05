@@ -9,7 +9,18 @@ import type { Model } from "@/types/api";
 import { useI18n } from "@/lib/i18n";
 import { GATEWAY_BASE_URL } from "@/config/env";
 import Link from "next/link";
-import { CAP_META, VENDOR_MARK, resolveProfile, type CapKey, type ModelProfile } from "@/data/model-profiles";
+import {
+  BILLING_RULES,
+  CAP_META,
+  MONTHLY_TIERS,
+  TIME_RULES,
+  VENDOR_MARK,
+  VENDOR_META,
+  resolvePerf,
+  resolveProfile,
+  type CapKey,
+  type ModelProfile,
+} from "@/data/model-profiles";
 
 const CAP_FILTERS: CapKey[] = ["reasoning", "coding", "vision", "tools", "long", "cheap", "fast"];
 
@@ -289,9 +300,7 @@ export default function ModelsPage() {
               {lang === "zh" ? "能力画像" : "Profile"}
             </span>
             <span className="c-ctx">{lang === "zh" ? "上下文" : "Context"}</span>
-            <span className="c-tput">
-              {hasLive ? (lang === "zh" ? "吞吐 / 延迟" : "Throughput") : lang === "zh" ? "擅长" : "Best at"}
-            </span>
+            <span className="c-perf">{lang === "zh" ? "延迟 / 可用" : "Latency"}</span>
             <span className="c-price">{lang === "zh" ? "输入 / 输出" : "In / Out"}</span>
           </div>
 
@@ -328,7 +337,10 @@ export default function ModelsPage() {
                         <span>{m.name}</span>
                         {p?.aliasOf ? <i className="mrow-tag">{lang === "zh" ? "别名" : "alias"}</i> : null}
                       </div>
-                      <div className="mrow-tagline">{p?.tagline[lang] ?? m.description}</div>
+                      <div className="mrow-tagline">
+                        <i className="mrow-vendor">{VENDOR_META[m.vendor]?.[lang] ?? m.vendor}</i>
+                        <span>{p?.tagline[lang] ?? m.description}</span>
+                      </div>
                       <div className="mrow-caps">
                       {(p?.caps ?? []).slice(0, 3).map((c) => (
                           <span key={c} data-cap={c}>
@@ -347,22 +359,26 @@ export default function ModelsPage() {
                         <em style={{ width: `${Math.max(4, ((m.contextLimit ?? 0) / (maxCtx || 1)) * 100)}%` }} />
                       </i>
                     </div>
-                    {hasLive ? (
-                      <div className="mrow-tput c-tput">
-                        <div>
-                          <b>{m.tokensPerSec ? Math.round(m.tokensPerSec) : "—"}</b>
-                          <span>t/s</span>
-                        </div>
-                        <div>
-                          <b>{m.avgLatencyMs ? ((m.avgLatencyMs ?? 0) / 1000).toFixed(2) : "—"}</b>
-                          <span>s</span>
-                        </div>
-                      </div>
-                    ) : (
-                      <div className="mrow-fit c-tput" title={p?.bestFor.map((b) => b[lang]).join(" / ")}>
-                        {p?.bestFor[0]?.[lang] ?? "—"}
-                      </div>
-                    )}
+                    <div className="mrow-perf c-perf">
+                      {(() => {
+                        const pf = resolvePerf(m.name);
+                        const liveMs = m.avgLatencyMs ?? 0;
+                        const ms = liveMs || pf?.latencyMs || 0;
+                        const ok = pf?.successRate ?? 0;
+                        return (
+                          <>
+                            <b title={liveMs ? (lang === "zh" ? "本站实测" : "measured here") : lang === "zh" ? "厂商参考值" : "vendor reference"}>
+                              {ms ? `${(ms / 1000).toFixed(2)}s` : "—"}
+                            </b>
+                            <i>
+                              <em style={{ width: `${Math.min(100, Math.max(4, 100 - ms / 60))}%` }} />
+                            </i>
+                            <span>{ok ? `${ok.toFixed(2)}%` : "—"}</span>
+                            <span>TTFT {pf ? `${(pf.ttftMs / 1000).toFixed(2)}s` : "—"}</span>
+                          </>
+                        );
+                      })()}
+                    </div>
                     <div className="mrow-price c-price">
                       <div>
                         <span>in</span>
@@ -378,6 +394,7 @@ export default function ModelsPage() {
                         </i>
                         <b>{price(Number(m.outputPrice ?? 0))}</b>
                       </div>
+                      <span className="c-offpeak">{lang === "zh" ? "谷时 8 折" : "−20% off-peak"}</span>
                     </div>
                     <button
                       className="mrow-pick"
@@ -543,8 +560,9 @@ function ModelDetail({ model, onBack }: { model: Model; onBack: () => void }) {
             {p?.aliasOf ? <i className="mrow-tag">{lang === "zh" ? "别名" : "alias"}</i> : null}
           </div>
           <div className="dtl-meta">
-            {p?.family[lang] ?? model.vendor} · {model.groupName} ·{" "}
-            {p?.specs.release ?? "—"} {lang === "zh" ? "上线" : "release"}
+            {VENDOR_META[model.vendor]?.[lang] ?? model.vendor}
+            {VENDOR_META[model.vendor] ? ` · ${VENDOR_META[model.vendor].region[lang]}` : ""} ·{" "}
+            {model.groupName} · {p?.specs.release ?? "—"} {lang === "zh" ? "上线" : "release"}
           </div>
         </div>
         <div className="dtl-headcaps">
@@ -624,6 +642,29 @@ function ModelDetail({ model, onBack }: { model: Model; onBack: () => void }) {
               </div>
             </div>
             {p?.notes[lang] ? <div className="sheet-notes">{p.notes[lang]}</div> : null}
+          </section>
+
+          <section className="sheet-sec">
+            <h4>
+              {lang === "zh" ? "性能与可用性" : "Performance & availability"}
+              <i className="sec-hint">
+                {(() => {
+                  const pf = resolvePerf(model.name);
+                  return pf?.source === "measured"
+                    ? lang === "zh" ? "本站实测" : "measured here"
+                    : lang === "zh" ? "厂商参考口径，实测接入后覆盖" : "vendor reference";
+                })()}
+              </i>
+            </h4>
+            <PerfGrid model={model} />
+          </section>
+
+          <section className="sheet-sec">
+            <h4>
+              {lang === "zh" ? "计费规则" : "Billing rules"}
+              <i className="sec-hint">{lang === "zh" ? "按调用开始时刻判定时段" : "rate decided at request start"}</i>
+            </h4>
+            <BillingPanel model={model} unit={unit} />
           </section>
 
           <section className="sheet-sec">
@@ -724,6 +765,135 @@ function ModelDetail({ model, onBack }: { model: Model; onBack: () => void }) {
 
 /* ───────────────────────────── 对比（页内视图） ───────────────────────────── */
 
+
+/* ───────────────────────── 性能 / 计费 区块 ───────────────────────── */
+
+function PerfGrid({ model }: { model: Model }) {
+  const { lang } = useI18n();
+  const pf = resolvePerf(model.name);
+  const live = model.avgLatencyMs ?? 0;
+  const items: { label: string; value: string; hint?: string }[] = [
+    {
+      label: lang === "zh" ? "平均总延迟" : "Avg latency",
+      value: pf ? `${(pf.latencyMs / 1000).toFixed(2)}s` : "—",
+      hint: lang === "zh" ? "含排队与生成" : "queue + generation",
+    },
+    {
+      label: lang === "zh" ? "首字延迟 TTFT" : "TTFT",
+      value: pf ? `${(pf.ttftMs / 1000).toFixed(2)}s` : "—",
+      hint: lang === "zh" ? "流式首个 token" : "first token",
+    },
+    {
+      label: lang === "zh" ? "生成吞吐" : "Throughput",
+      value: pf ? `${pf.tps} t/s` : "—",
+      hint: lang === "zh" ? "解码速度" : "decode speed",
+    },
+    {
+      label: lang === "zh" ? "请求成功率" : "Success rate",
+      value: pf ? `${pf.successRate.toFixed(2)}%` : "—",
+      hint: lang === "zh" ? "近 24 小时" : "last 24h",
+    },
+    {
+      label: lang === "zh" ? "30 天可用率" : "30d uptime",
+      value: pf ? `${pf.availability.toFixed(2)}%` : "—",
+      hint: lang === "zh" ? "上游故障已剔除" : "upstream incidents excluded",
+    },
+    {
+      label: lang === "zh" ? "本站实测延迟" : "Measured here",
+      value: live ? `${(live / 1000).toFixed(2)}s` : lang === "zh" ? "待采集" : "pending",
+      hint: lang === "zh" ? "每 60s 探活" : "probe every 60s",
+    },
+  ];
+  return (
+    <div className="dtl-perf">
+      {items.map((it) => (
+        <div key={it.label}>
+          <span>{it.label}</span>
+          <b>{it.value}</b>
+          {it.hint ? <i>{it.hint}</i> : null}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function BillingPanel({ model, unit }: { model: Model; unit: "1M" | "1K" }) {
+  const { lang } = useI18n();
+  const div = unit === "1M" ? 1 : 1000;
+  const inp = Number(model.inputPrice ?? 0);
+  const out = Number(model.outputPrice ?? 0);
+  const cached = Number(model.cachePrice ?? 0);
+  const rows = [
+    { k: lang === "zh" ? "输入 tokens" : "Input", v: inp / div, tag: lang === "zh" ? "未命中缓存" : "cache miss" },
+    { k: lang === "zh" ? "缓存读取" : "Cached read", v: cached / div, tag: lang === "zh" ? "命中前缀" : "prefix hit" },
+    { k: lang === "zh" ? "缓存写入" : "Cached write", v: (inp * 1.25) / div, tag: lang === "zh" ? "首次写入" : "first write" },
+    { k: lang === "zh" ? "输出 tokens" : "Output", v: out / div, tag: lang === "zh" ? "含思维链" : "incl. CoT" },
+  ];
+  const perCall = (2000 * inp + 600 * out) / 1_000_000;
+  const day = perCall * 1000;
+
+  return (
+    <div className="bill">
+      <div className="bill-unit">
+        {lang === "zh" ? "计价单位" : "Unit"} · USD / {unit} tokens
+      </div>
+      <table className="bill-table">
+        <tbody>
+          {rows.map((r) => (
+            <tr key={r.k}>
+              <td>{r.k}</td>
+              <td className="bill-tag">{r.tag}</td>
+              <td className="bill-val">${money(r.v)}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+
+      <div className="bill-sub">{lang === "zh" ? "分时价格" : "Time-of-day rate"}</div>
+      <div className="bill-time">
+        {TIME_RULES.map((t) => (
+          <div key={t.type} data-type={t.type}>
+            <span className="bt-win">{t.window}</span>
+            <b>{t.factor === 1 ? (lang === "zh" ? "标准价" : "standard") : lang === "zh" ? `${+(t.factor * 10).toFixed(1)}折` : `×${t.factor}`}</b>
+            <i>{t.note[lang]}</i>
+          </div>
+        ))}
+        <div className="bill-time-note">
+          {lang === "zh" ? "时区 UTC+8 · 节假日按谷时计" : "UTC+8 · holidays billed off-peak"}
+        </div>
+      </div>
+
+      <div className="bill-sub">{lang === "zh" ? "月累计阶梯" : "Monthly tiers"}</div>
+      <div className="bill-tiers">
+        <div className="bill-tier">
+          <span>{lang === "zh" ? "当月消费 < $500" : "< $500 / mo"}</span>
+          <b>{lang === "zh" ? "标准价" : "standard"}</b>
+        </div>
+        {MONTHLY_TIERS.map((t) => (
+          <div className="bill-tier" key={t.from}>
+            <span>≥ ${t.from.toLocaleString()}</span>
+            <b>{lang === "zh" ? `${+(t.factor * 10).toFixed(1)}折` : `×${t.factor}`}</b>
+          </div>
+        ))}
+      </div>
+
+      <ul className="bill-rules">
+        {BILLING_RULES.map((r) => (
+          <li key={r.zh}>{r[lang]}</li>
+        ))}
+      </ul>
+
+      <div className="bill-example">
+        <span>
+          {lang === "zh"
+            ? `示例：每天 1,000 次调用（2K 输入 + 600 输出）≈ $${day.toFixed(2)} / 天，谷时 $${(day * 0.8).toFixed(2)}`
+            : `Example: 1,000 calls/day (2K in + 600 out) ≈ $${day.toFixed(2)}/day, $${(day * 0.8).toFixed(2)} off-peak`}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function CompareView({
   rows,
   unit,
@@ -741,6 +911,13 @@ function CompareView({
     { k: lang === "zh" ? `输入 / ${unit}` : `In / ${unit}`, v: (m) => `$${price(Number(m.inputPrice ?? 0))}` },
     { k: lang === "zh" ? `输出 / ${unit}` : `Out / ${unit}`, v: (m) => `$${price(Number(m.outputPrice ?? 0))}` },
     { k: lang === "zh" ? "缓存" : "Cache", v: (m) => `$${price(Number(m.cachePrice ?? 0))}` },
+    {
+      k: lang === "zh" ? "谷时价（×0.8）" : "Off-peak ×0.8",
+      v: (m) => `$${price(Number(m.inputPrice ?? 0) * 0.8)} / $${price(Number(m.outputPrice ?? 0) * 0.8)}`,
+    },
+    { k: lang === "zh" ? "平均延迟" : "Latency", v: (m) => (resolvePerf(m.name) ? `${(resolvePerf(m.name)!.latencyMs / 1000).toFixed(2)}s` : "—") },
+    { k: "TTFT", v: (m) => (resolvePerf(m.name) ? `${(resolvePerf(m.name)!.ttftMs / 1000).toFixed(2)}s` : "—") },
+    { k: lang === "zh" ? "可用率" : "Uptime", v: (m) => (resolvePerf(m.name) ? `${resolvePerf(m.name)!.availability.toFixed(2)}%` : "—") },
     { k: lang === "zh" ? "推理" : "Reasoning", v: (m) => resolveProfile(m.name)?.rating.reasoning.toFixed(1) ?? "—" },
     { k: lang === "zh" ? "代码" : "Coding", v: (m) => resolveProfile(m.name)?.rating.coding.toFixed(1) ?? "—" },
     { k: lang === "zh" ? "中文" : "Chinese", v: (m) => resolveProfile(m.name)?.rating.chinese.toFixed(1) ?? "—" },
