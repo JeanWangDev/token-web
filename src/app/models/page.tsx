@@ -24,6 +24,46 @@ function money(v: number) {
   return v >= 1 ? v.toFixed(2) : v.toFixed(3);
 }
 
+const PEAK_LABEL: Record<keyof ModelProfile["rating"], [string, string]> = {
+  reasoning: ["推理", "reasoning"],
+  coding: ["代码", "coding"],
+  chinese: ["中文", "Chinese"],
+  speed: ["速度", "speed"],
+  value: ["性价比", "value"],
+};
+
+/** 该模型最强的一维，直接显示「标签 分值」 */
+function peak(r: ModelProfile["rating"], lang: "zh" | "en") {
+  const keys = Object.keys(PEAK_LABEL) as (keyof ModelProfile["rating"])[];
+  const best = keys.reduce((a, b) => (r[b] > r[a] ? b : a), keys[0]);
+  return `${PEAK_LABEL[best][lang === "zh" ? 0 : 1]} ${r[best].toFixed(1)}`;
+}
+
+/** 五维能力柱：推理 / 代码 / 中文 / 速度 / 性价比 */
+function Spark({ rating }: { rating: ModelProfile["rating"] }) {
+  const { lang } = useI18n();
+  const keys = ["reasoning", "coding", "chinese", "speed", "value"] as const;
+  const labels: Record<(typeof keys)[number], [string, string]> = {
+    reasoning: ["推理", "Reasoning"],
+    coding: ["代码", "Coding"],
+    chinese: ["中文", "Chinese"],
+    speed: ["速度", "Speed"],
+    value: ["性价比", "Value"],
+  };
+  return (
+    <div className="spark">
+      {keys.map((k) => (
+        <i
+          key={k}
+          data-k={k}
+          title={`${labels[k][lang === "zh" ? 0 : 1]} ${rating[k].toFixed(1)}`}
+          style={{ height: `${Math.round(9 + (rating[k] / 5) * 29)}px` }}
+        />
+      ))}
+    </div>
+  );
+}
+
 export default function ModelsPage() {
   const { t, lang } = useI18n();
   const toast = useToast();
@@ -97,6 +137,12 @@ export default function ModelsPage() {
   }, [models, vendor, caps, q, sort, lang]);
 
   const maxCtx = useMemo(() => Math.max(0, ...models.map((m) => m.contextLimit ?? 0)), [models]);
+  const hasLive = useMemo(
+    () => models.some((m) => (m.tokensPerSec ?? 0) > 0 || (m.avgLatencyMs ?? 0) > 0),
+    [models]
+  );
+  const maxIn = useMemo(() => Math.max(0, ...models.map((m) => Number(m.inputPrice ?? 0))), [models]);
+  const maxOut = useMemo(() => Math.max(0, ...models.map((m) => Number(m.outputPrice ?? 0))), [models]);
   const price = (v: number) => money(unit === "1M" ? v : v / 1000);
 
   const toggleCap = (c: CapKey) =>
@@ -238,9 +284,14 @@ export default function ModelsPage() {
           </div>
 
           <div className="mdl-colhead">
-            <span>{lang === "zh" ? "模型" : "Model"}</span>
-            <span className="c-caps">{lang === "zh" ? "能力" : "Skills"}</span>
+            <span>{lang === "zh" ? "模型 / 定位 / 能力" : "Model · Positioning · Skills"}</span>
+            <span className="c-spark" title={lang === "zh" ? "推理 · 代码 · 中文 · 速度 · 性价比" : "Reasoning · Coding · Chinese · Speed · Value"}>
+              {lang === "zh" ? "能力画像" : "Profile"}
+            </span>
             <span className="c-ctx">{lang === "zh" ? "上下文" : "Context"}</span>
+            <span className="c-tput">
+              {hasLive ? (lang === "zh" ? "吞吐 / 延迟" : "Throughput") : lang === "zh" ? "擅长" : "Best at"}
+            </span>
             <span className="c-price">{lang === "zh" ? "输入 / 输出" : "In / Out"}</span>
           </div>
 
@@ -278,16 +329,55 @@ export default function ModelsPage() {
                         {p?.aliasOf ? <i className="mrow-tag">{lang === "zh" ? "别名" : "alias"}</i> : null}
                       </div>
                       <div className="mrow-tagline">{p?.tagline[lang] ?? m.description}</div>
-                    </div>
-                    <div className="mrow-caps c-caps">
+                      <div className="mrow-caps">
                       {(p?.caps ?? []).slice(0, 3).map((c) => (
-                        <span key={c}>{CAP_META[c][lang]}</span>
-                      ))}
+                          <span key={c} data-cap={c}>
+                            {CAP_META[c][lang]}
+                          </span>
+                        ))}
+                      </div>
                     </div>
-                    <div className="mrow-ctx c-ctx">{fmtCtx(m.contextLimit ?? 0)}</div>
+                    <div className="mrow-spark c-spark">
+                      {p ? <Spark rating={p.rating} /> : <span className="c-na">—</span>}
+                      <b>{p ? peak(p.rating, lang) : "—"}</b>
+                    </div>
+                    <div className="mrow-ctx c-ctx">
+                      <b>{fmtCtx(m.contextLimit ?? 0)}</b>
+                      <i>
+                        <em style={{ width: `${Math.max(4, ((m.contextLimit ?? 0) / (maxCtx || 1)) * 100)}%` }} />
+                      </i>
+                    </div>
+                    {hasLive ? (
+                      <div className="mrow-tput c-tput">
+                        <div>
+                          <b>{m.tokensPerSec ? Math.round(m.tokensPerSec) : "—"}</b>
+                          <span>t/s</span>
+                        </div>
+                        <div>
+                          <b>{m.avgLatencyMs ? ((m.avgLatencyMs ?? 0) / 1000).toFixed(2) : "—"}</b>
+                          <span>s</span>
+                        </div>
+                      </div>
+                    ) : (
+                      <div className="mrow-fit c-tput" title={p?.bestFor.map((b) => b[lang]).join(" / ")}>
+                        {p?.bestFor[0]?.[lang] ?? "—"}
+                      </div>
+                    )}
                     <div className="mrow-price c-price">
-                      <b>{price(Number(m.inputPrice ?? 0))}</b>
-                      <span>/ {price(Number(m.outputPrice ?? 0))}</span>
+                      <div>
+                        <span>in</span>
+                        <i>
+                          <em style={{ width: `${Math.max(4, (Number(m.inputPrice ?? 0) / (maxIn || 1)) * 100)}%` }} />
+                        </i>
+                        <b>{price(Number(m.inputPrice ?? 0))}</b>
+                      </div>
+                      <div>
+                        <span>out</span>
+                        <i>
+                          <em style={{ width: `${Math.max(4, (Number(m.outputPrice ?? 0) / (maxOut || 1)) * 100)}%` }} />
+                        </i>
+                        <b>{price(Number(m.outputPrice ?? 0))}</b>
+                      </div>
                     </div>
                     <button
                       className="mrow-pick"

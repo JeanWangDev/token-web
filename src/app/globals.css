@@ -2803,3 +2803,120 @@ textarea.input { height: auto; padding: 11px 13px; line-height: 1.6; resize: ver
 
 .dtl-main .rate-row { max-width: 460px; }
 .dtl-main .rate-bar { max-width: 300px; }
+
+/* ── 模型矩阵 v2：行内可视化（能力柱 / 上下文条 / 吞吐 / 价格条） ── */
+.mdl-colhead {
+  grid-template-columns: 40px minmax(0, 1fr) 116px 82px 92px 126px 30px;
+  gap: 16px;
+  align-items: end;
+}
+.mrow {
+  grid-template-columns: 40px minmax(0, 1fr) 116px 82px 92px 126px 30px;
+  gap: 16px;
+  align-items: center;
+  padding: 14px 16px;
+}
+.mrow-id { display: flex; flex-direction: column; gap: 5px; min-width: 0; }
+.mrow-id .mrow-caps { margin-top: 2px; }
+.mdl-colhead .c-spark, .mdl-colhead .c-tput { text-align: left; }
+.mdl-colhead .c-spark { cursor: help; }
+.mdl-colhead .c-price { text-align: right; }
+
+/* 能力画像：五根竖柱 */
+.mrow-spark { display: flex; align-items: center; gap: 10px; }
+.spark { display: flex; align-items: flex-end; gap: 4px; height: 40px; }
+.spark i {
+  display: block;
+  width: 5px;
+  border-radius: 2px 2px 1px 1px;
+  background: linear-gradient(180deg, var(--primary) 0%, rgba(15, 190, 160, .28) 100%);
+}
+.spark i[data-k="value"] { background: linear-gradient(180deg, #7c8cf8 0%, rgba(124, 140, 248, .28) 100%); }
+.mrow-spark > b {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  white-space: nowrap;
+  flex-shrink: 0;
+  font-weight: 620;
+  color: var(--fg);
+  letter-spacing: -.02em;
+}
+.mrow-spark > b::after {
+  content: "";
+}
+.c-na { font-size: 11px; color: var(--muted2); }
+
+/* 上下文：数值 + 相对条 */
+.mrow-ctx { display: flex; flex-direction: column; gap: 6px; }
+.mrow-ctx b { font-family: var(--font-mono); font-size: 12.5px; font-weight: 600; color: var(--fg); }
+.mrow-ctx i {
+  display: block;
+  width: 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border-soft);
+  overflow: hidden;
+}
+.mrow-ctx em { display: block; height: 100%; border-radius: 2px; background: var(--fg2); opacity: .55; }
+
+/* 吞吐 / 延迟 */
+.mrow-tput { display: flex; flex-direction: column; gap: 3px; font-family: var(--font-mono); }
+.mrow-tput > div { display: flex; align-items: baseline; gap: 3px; }
+.mrow-fit {
+  font-size: 12px;
+  line-height: 1.45;
+  color: var(--fg2);
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+.mrow-tput b { font-size: 12.5px; font-weight: 600; color: var(--fg); }
+.mrow-tput span { font-size: 9.5px; color: var(--muted2); letter-spacing: .02em; }
+
+/* 价格：数值 + 相对价位条 */
+.mrow-price { display: flex; flex-direction: column; gap: 4px; align-items: flex-end; }
+.mrow-price > div { display: flex; align-items: center; gap: 7px; font-family: var(--font-mono); }
+.mrow-price b { font-size: 12px; font-weight: 600; color: var(--fg); letter-spacing: -.01em; }
+.mrow-price i {
+  display: block;
+  width: 38px;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--border-soft);
+  overflow: hidden;
+}
+.mrow-price em { display: block; height: 100%; border-radius: 2px; background: linear-gradient(90deg, var(--primary), #35d0b0); }
+.c-price-cap { font-size: 9px; letter-spacing: .1em; text-transform: uppercase; color: var(--muted2); }
+
+/* 能力胶囊：小圆点区分能力类型 */
+.mrow-caps span { display: inline-flex; align-items: center; gap: 4px; }
+.mrow-caps span::before {
+  content: "";
+  width: 3px;
+  height: 3px;
+  border-radius: 50%;
+  background: var(--muted2);
+}
+.mrow-caps span[data-cap="reasoning"]::before { background: #6f5bf0; }
+.mrow-caps span[data-cap="coding"]::before { background: #2b6ef0; }
+.mrow-caps span[data-cap="vision"]::before { background: #e0663f; }
+.mrow-caps span[data-cap="tools"]::before { background: #0fb9a0; }
+.mrow-caps span[data-cap="long"]::before { background: #b8860b; }
+.mrow-caps span[data-cap="cheap"]::before { background: #0f9d58; }
+.mrow-caps span[data-cap="fast"]::before { background: #d99a00; }
+
+@media (max-width: 1280px) {
+  .mdl-colhead, .mrow { grid-template-columns: 40px minmax(0, 1fr) 108px 76px 118px 30px; gap: 14px; }
+  .mdl-colhead .c-tput, .mrow-tput { display: none; }
+}
+@media (max-width: 1080px) {
+  .mdl-colhead, .mrow { grid-template-columns: 40px minmax(0, 1fr) 76px 118px 30px; }
+  .mdl-colhead .c-spark, .mrow-spark { display: none; }
+}
+@media (max-width: 900px) {
+  .mdl-colhead { display: none; }
+  .mrow { grid-template-columns: 34px minmax(0, 1fr) 24px; gap: 11px; padding: 12px 12px; }
+  .mrow .c-ctx, .mrow .c-price { display: none; }
+  .mrow-id .mrow-caps { display: none; }
+}
