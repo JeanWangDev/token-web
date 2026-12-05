@@ -103,29 +103,53 @@ export default function LoginPage() {
     <div className="auth-split">
       {/* ── 左：品牌板 ── */}
       <aside className="auth-brand">
-        <div className="row" style={{ gap: 11 }}>
-          <Logo size={38} />
-          <div style={{ lineHeight: 1.1 }}>
-            <div
-              style={{
-                fontSize: 16,
-                fontWeight: 720,
-                letterSpacing: "-0.02em",
-                color: "#fff",
-              }}
-            >
-              {BRAND_NAME}
+        <div className="auth-brand-top">
+          <div className="auth-mark">
+            <Logo size={34} />
+            <div className="auth-mark-txt">
+              <b>{BRAND_NAME}</b>
+              <span>{BRAND_SUFFIX}</span>
             </div>
-            <div
-              style={{
-                fontSize: 10,
-                letterSpacing: "0.18em",
-                textTransform: "uppercase",
-                color: "rgba(200,220,250,.5)",
-                marginTop: 3,
-              }}
-            >
-              {BRAND_SUFFIX}
+          </div>
+          <span className="auth-tag">INFRA / v2</span>
+        </div>
+
+        <div className="auth-lead">
+          <span className="auth-kicker">
+            <i />
+            {lang === "zh" ? "统一推理入口" : "UNIFIED INFERENCE"}
+          </span>
+          <h2>
+            {lang === "zh" ? (
+              <>
+                <span>一个 Key，</span>
+                <em>调用所有主流大模型</em>
+              </>
+            ) : (
+              <>
+                <span>One key for</span>
+                <em>every frontier model</em>
+              </>
+            )}
+          </h2>
+          <p>
+            {lang === "zh"
+              ? "统一接入 OpenAI / Anthropic / Gemini 协议，按量计费、用量透明、失败自动重试。"
+              : "One endpoint for OpenAI, Anthropic and Gemini APIs — metered billing, transparent usage, automatic retries."}
+          </p>
+
+          <div className="auth-stats">
+            <div>
+              <b>42</b>
+              <span>{lang === "zh" ? "接入模型" : "Models"}</span>
+            </div>
+            <div>
+              <b>18<em>ms</em></b>
+              <span>{lang === "zh" ? "首字延迟" : "TTFT"}</span>
+            </div>
+            <div>
+              <b>99.99<em>%</em></b>
+              <span>{lang === "zh" ? "月度可用性" : "Uptime"}</span>
             </div>
           </div>
         </div>
@@ -135,9 +159,10 @@ export default function LoginPage() {
         </div>
 
         <div className="auth-brand-foot">
-          <span>{lang === "zh" ? "统一网关 · 多模型" : "Unified gateway · multi-model"}</span>
-          <span>{lang === "zh" ? "OpenAI 兼容" : "OpenAI compatible"}</span>
-          <span>99.9% SLA</span>
+          <span className="auth-status">
+            <i /> {lang === "zh" ? "全部系统正常" : "All systems operational"}
+          </span>
+          <span className="auth-ver">cn-east-1 · 99.9% SLA</span>
         </div>
       </aside>
 
@@ -157,6 +182,10 @@ export default function LoginPage() {
         </div>
 
         <div className="auth-col">
+          <span className="auth-kicker">
+            <i />
+            {lang === "zh" ? "控制台登录" : "CONSOLE ACCESS"}
+          </span>
           <h1 className="auth-title">{t("auth.login.title")}</h1>
           <p className="auth-sub">{t("auth.login.subtitle")}</p>
 
@@ -335,6 +364,13 @@ export default function LoginPage() {
             {t("auth.login.noAccount")}
             <Link href="/register">{t("auth.login.signUp")} →</Link>
           </div>
+        </div>
+
+        <div className="auth-meta">
+          <span>© 2026 {BRAND_NAME}</span>
+          <a href="/docs">Docs</a>
+          <a href="/docs#terms">Terms</a>
+          <a href="/docs#privacy">Privacy</a>
         </div>
       </main>
     </div>

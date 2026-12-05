@@ -1,0 +1,105 @@
+/**
+ * Cloudflare Workers 部署配置 · Starflow 控制台
+ *
+ * 生产: npm run deploy        → Worker `starflow-web`     → token.aipassly.com
+ * 测试: npm run deploy:test   → Worker `starflow-web-test` → token-test.aipassly.com
+ *
+ * Cloudflare Dashboard → Workers Builds 里对应配置：
+ *   生产：构建命令 `npm run cf:build`，部署命令 `npx opennextjs-cloudflare deploy`
+ *   测试：构建命令 `npm run cf:build:test`，部署命令 `npx opennextjs-cloudflare deploy -- --env test`
+ *
+ * 注意：NEXT_PUBLIC_* 是构建期内联的，改完 vars 必须重新 build；
+ * wrangler 里的 vars 同时提供给 SSR 运行时的 process.env。
+ */
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "starflow-web",
+  "main": ".open-next/worker.js",
+  "compatibility_date": "2026-05-24",
+  "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
+  "assets": {
+    "binding": "ASSETS",
+    "directory": ".open-next/assets"
+  },
+  "images": {
+    "binding": "IMAGES"
+  },
+  "services": [
+    {
+      "binding": "WORKER_SELF_REFERENCE",
+      "service": "starflow-web"
+    }
+  ],
+  "observability": {
+    "enabled": true
+  },
+  "upload_source_maps": true,
+  // 域名绑定：aipassly.com 的 DNS 已托管在 Cloudflare 时可直接启用（自动建 CNAME）
+  // 若首次部署报 zone 不存在，先注释掉，改在 Dashboard → Workers → Custom Domains 手动添加
+  // "routes": [{ "pattern": "token.aipassly.com", "custom_domain": true }],
+  "vars": {
+    "NEXT_PUBLIC_APP_ENV": "production",
+    "NEXT_PUBLIC_CONSOLE_ORIGIN": "https://token.aipassly.com",
+    "NEXT_PUBLIC_API_BASE": "",
+    "NEXT_PUBLIC_GATEWAY_URL": "https://api.aipassly.com",
+    "API_PROXY_TARGET": "https://api.aipassly.com"
+  },
+  "env": {
+    "test": {
+      "name": "starflow-web-test",
+      "assets": {
+        "binding": "ASSETS",
+        "directory": ".open-next/assets"
+      },
+      "images": {
+        "binding": "IMAGES"
+      },
+      "observability": {
+        "enabled": true
+      },
+      "upload_source_maps": true,
+      // "routes": [{ "pattern": "token-test.aipassly.com", "custom_domain": true }],
+      "vars": {
+        "NEXT_PUBLIC_APP_ENV": "test",
+        "NEXT_PUBLIC_CONSOLE_ORIGIN": "https://token-test.aipassly.com",
+        "NEXT_PUBLIC_API_BASE": "",
+        "NEXT_PUBLIC_GATEWAY_URL": "https://api-test.aipassly.com",
+        "API_PROXY_TARGET": "https://api-test.aipassly.com"
+      },
+      "services": [
+        {
+          "binding": "WORKER_SELF_REFERENCE",
+          "service": "starflow-web-test"
+        }
+      ]
+    },
+    "development": {
+      "name": "starflow-web-test",
+      "assets": {
+        "binding": "ASSETS",
+        "directory": ".open-next/assets"
+      },
+      "images": {
+        "binding": "IMAGES"
+      },
+      "observability": {
+        "enabled": true
+      },
+      "upload_source_maps": true,
+      // "routes": [{ "pattern": "token-test.aipassly.com", "custom_domain": true }],
+      "vars": {
+        "NEXT_PUBLIC_APP_ENV": "test",
+        "NEXT_PUBLIC_CONSOLE_ORIGIN": "https://token-test.aipassly.com",
+        "NEXT_PUBLIC_API_BASE": "",
+        "NEXT_PUBLIC_GATEWAY_URL": "https://api-test.aipassly.com",
+        "API_PROXY_TARGET": "https://api-test.aipassly.com"
+      },
+      "services": [
+        {
+          "binding": "WORKER_SELF_REFERENCE",
+          "service": "starflow-web-test"
+        }
+      ]
+    }
+  }
+}

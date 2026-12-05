@@ -97,22 +97,53 @@ export default function RegisterPage() {
     <div className="auth-split">
       {/* ── 左：品牌板 ── */}
       <aside className="auth-brand">
-        <div className="row" style={{ gap: 11 }}>
-          <Logo size={38} />
-          <div style={{ lineHeight: 1.1 }}>
-            <div style={{ fontSize: 16, fontWeight: 720, letterSpacing: "-0.02em", color: "#fff" }}>
-              {BRAND_NAME}
+        <div className="auth-brand-top">
+          <div className="auth-mark">
+            <Logo size={34} />
+            <div className="auth-mark-txt">
+              <b>{BRAND_NAME}</b>
+              <span>{BRAND_SUFFIX}</span>
             </div>
-            <div
-              style={{
-                fontSize: 10,
-                letterSpacing: "0.18em",
-                textTransform: "uppercase",
-                color: "rgba(200,220,250,.5)",
-                marginTop: 3,
-              }}
-            >
-              {BRAND_SUFFIX}
+          </div>
+          <span className="auth-tag">INFRA / v2</span>
+        </div>
+
+        <div className="auth-lead">
+          <span className="auth-kicker">
+            <i />
+            {lang === "zh" ? "三分钟接入" : "ONBOARD IN 3 MIN"}
+          </span>
+          <h2>
+            {lang === "zh" ? (
+              <>
+                <span>注册即得 $1</span>
+                <em>不用绑卡就能跑通</em>
+              </>
+            ) : (
+              <>
+                <span>Get $1 on signup</span>
+                <em>no card required</em>
+              </>
+            )}
+          </h2>
+          <p>
+            {lang === "zh"
+              ? "一个控制台管理全部模型与密钥，用量按 token 结算，随时导出账单。"
+              : "One console for every model and key — token-level billing, exportable invoices."}
+          </p>
+
+          <div className="auth-stats">
+            <div>
+              <b>$1</b>
+              <span>{lang === "zh" ? "赠送额度" : "Free credit"}</span>
+            </div>
+            <div>
+              <b>3<em>min</em></b>
+              <span>{lang === "zh" ? "接入耗时" : "Setup"}</span>
+            </div>
+            <div>
+              <b>0</b>
+              <span>{lang === "zh" ? "绑卡要求" : "Card needed"}</span>
             </div>
           </div>
         </div>
@@ -122,9 +153,10 @@ export default function RegisterPage() {
         </div>
 
         <div className="auth-brand-foot">
-          <span>{lang === "zh" ? "免费 $1 额度" : "$1 free credit"}</span>
-          <span>{lang === "zh" ? "无需绑卡" : "No card needed"}</span>
-          <span>{lang === "zh" ? "OpenAI 兼容" : "OpenAI compatible"}</span>
+          <span className="auth-status">
+            <i /> {lang === "zh" ? "全部系统正常" : "All systems operational"}
+          </span>
+          <span className="auth-ver">cn-east-1 · 99.9% SLA</span>
         </div>
       </aside>
 
@@ -144,6 +176,10 @@ export default function RegisterPage() {
         </div>
 
         <div className="auth-col">
+          <span className="auth-kicker">
+            <i />
+            {lang === "zh" ? "创建账户" : "CREATE ACCOUNT"}
+          </span>
           <h1 className="auth-title">{t("auth.register.title")}</h1>
           <p className="auth-sub">{t("auth.register.subtitle")}</p>
 

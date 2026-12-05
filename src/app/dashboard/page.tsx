@@ -58,6 +58,7 @@ export default function DashboardPage() {
 
   const today = data?.today;
   const modelRows = data?.models ?? [];
+  const hasTrend = series.some((p) => Number(p.cost ?? 0) > 0 || Number(p.requests ?? 0) > 0);
 
   /* ── 图 1：消耗趋势（面积线 + 请求柱，双轴） ── */
   const trendOption = useMemo<ChartOption>(() => {
@@ -65,7 +66,7 @@ export default function DashboardPage() {
     const labels = series.map((p) => String(p.date).slice(5));
     return {
       animationDuration: 520,
-      grid: { left: 6, right: 6, top: 34, bottom: 2, containLabel: true },
+      grid: { left: 8, right: 18, top: 38, bottom: 6, containLabel: true },
       tooltip: {
         trigger: "axis",
         backgroundColor: tk.dark ? "rgba(20,24,33,.94)" : "rgba(255,255,255,.97)",
@@ -90,7 +91,7 @@ export default function DashboardPage() {
         boundaryGap: true,
         axisTick: { show: false },
         axisLine: { lineStyle: { color: tk.border } },
-        axisLabel: { color: tk.muted2, fontSize: 11 },
+        axisLabel: { color: tk.muted2, fontSize: 11, hideOverlap: true },
       },
       yAxis: [
         {
@@ -196,7 +197,7 @@ export default function DashboardPage() {
       animationDuration: 600,
       grid: { left: 0, right: 0, top: 6, bottom: 0 },
       xAxis: { type: "category", show: false, data: series.map((p) => p.date), boundaryGap: false },
-      yAxis: { type: "value", show: false },
+      yAxis: { type: "value", show: false, min: 0, max: (v: { max: number }) => Math.max(0.02, v.max * 1.25) },
       series: [
         {
           type: "line",
@@ -301,7 +302,14 @@ export default function DashboardPage() {
             <span>{t("dash.trend")}</span>
             <span className="num">{days}D</span>
           </div>
-          <Chart option={miniOption} height={104} />
+          {hasTrend ? (
+            <Chart option={miniOption} height={96} />
+          ) : (
+            <div className="hero-empty">
+              <b>{t("dash.noRecent")}</b>
+              <span>{t("dash.noRecentHint")}</span>
+            </div>
+          )}
         </div>
       </section>
 
@@ -349,9 +357,13 @@ export default function DashboardPage() {
               </div>
             }
           />
-          <div style={{ padding: "8px 12px 10px" }}>
-            <Chart option={trendOption} height={288} />
-          </div>
+          {hasTrend ? (
+            <div style={{ padding: "4px 16px 12px" }}>
+              <Chart option={trendOption} height={292} />
+            </div>
+          ) : (
+            <Empty compact text={t("common.empty")} hint={t("dash.noRecentHint")} />
+          )}
         </Card>
 
         <Card>

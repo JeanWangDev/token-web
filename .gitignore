@@ -1,2 +1,14 @@
 /node_modules
 /.next
+# 本地环境与 CI 产物
+.env.local
+.env*.local
+.dev.vars
+.open-next
+.wrangler
+.vercel
+.next-build
+.next-dev
+
+# build cache
+tsconfig.tsbuildinfo

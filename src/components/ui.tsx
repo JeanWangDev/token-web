@@ -3,7 +3,7 @@
 import { useI18n } from "@/lib/i18n";
 
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronLeft, ChevronRight, Copy, Inbox, X } from "lucide-react";
+import { Activity, Check, ChevronLeft, ChevronRight, Copy, X } from "lucide-react";
 
 /* ───────── 页面标题（TiMi 风格：左标题右操作） ───────── */
 export function PageHeader({
@@ -175,7 +175,7 @@ export function Empty({
           marginBottom: 12,
         }}
       >
-        <Inbox size={22} />
+        <Activity size={20} strokeWidth={1.6} />
       </span>
       <div style={{ fontSize: 14, fontWeight: 600, color: "var(--fg2)" }}>{text}</div>
       {hint ? <div style={{ fontSize: 12.5, color: "var(--muted)", marginTop: 5 }}>{hint}</div> : null}
