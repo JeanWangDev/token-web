@@ -229,138 +229,109 @@ export default function BillingPage() {
         </Card>
       )}
 
-      <div className="pay-checkout">
-        <Card>
-          <div className="card-head">
+      <Card className="checkout">
+        <div className="checkout-main">
+          <div className="card-head" style={{ padding: 0, marginBottom: 14 }}>
             <h2 className="card-title">{t("支付方式")}</h2>
             <span className="chip">{t("扫码支付")}</span>
           </div>
 
-          <div style={{ display: "grid", gap: 10 }}>
+          <div className="checkout-paylist">
             {(meta?.methods ?? []).map((m) => {
               const disabled = !m.enabled;
               const active = channel === m.channel;
               return (
                 <button
                   key={m.channel}
+                  className={`checkout-pay ${active ? "is-on" : ""}`}
                   onClick={() => !disabled && setChannel(m.channel)}
                   disabled={disabled}
-                  style={{
-                    display: "flex",
-                    alignItems: "center",
-                    gap: 12,
-                    textAlign: "left",
-                    padding: "14px 16px",
-                    borderRadius: 12,
-                    cursor: disabled ? "not-allowed" : "pointer",
-                    border: `1px solid ${active ? "var(--primary-2)" : "var(--border)"}`,
-                    background: active ? "var(--primary-soft)" : "var(--card)",
-                    opacity: disabled ? 0.5 : 1,
-                  }}
                 >
-                  <span
-                    style={{
-                      width: 36,
-                      height: 36,
-                      borderRadius: 10,
-                      display: "grid",
-                      placeItems: "center",
-                      background: "var(--card2)",
-                      fontSize: 12,
-                      fontWeight: 700,
-                      flex: "0 0 auto",
-                    }}
-                  >
+                  <span className="checkout-pay-icon">
                     {t(CHANNEL_ICON[m.channel]) || <CreditCard size={15} />}
                   </span>
                   <span style={{ flex: 1, minWidth: 0 }}>
-                    <span style={{ display: "block", fontSize: 14, fontWeight: 600 }}>
+                    <span style={{ display: "block", fontSize: 13.5, fontWeight: 600 }}>
                       {t(m.name)}
                       {disabled ? t("（未开通）") : ""}
                     </span>
-                    <span style={{ display: "block", fontSize: 12, color: "var(--muted2)", marginTop: 3 }}>
+                    <span style={{ display: "block", fontSize: 11.5, color: "var(--muted2)", marginTop: 2 }}>
                       {m.note || "—"}
                     </span>
                   </span>
-                  {active ? <Check size={17} style={{ color: "var(--primary-text)" }} /> : null}
+                  {active ? <Check size={16} style={{ color: "var(--primary-text)", flex: "0 0 auto" }} /> : null}
                 </button>
               );
             })}
           </div>
 
           {channel === "aggpay" ? (
-            <div style={{ marginTop: 18 }}>
-              <label className="label">{t("选择支付应用")}</label>
-              <div className="pay-apps">
+            <>
+              <div className="label" style={{ marginTop: 16 }}>{t("支付应用")}</div>
+              <div className="checkout-apps">
                 {[
                   { v: "wechat", label: t("微信支付") },
                   { v: "alipay", label: t("支付宝") },
                 ].map((item) => (
                   <button
                     key={item.v}
-                    className={`pay-app ${payMethod === item.v ? "is-on" : ""}`}
+                    className={`checkout-app ${payMethod === item.v ? "is-on" : ""}`}
                     onClick={() => setPayMethod(item.v)}
                   >
                     {item.label}
                   </button>
                 ))}
               </div>
-            </div>
+            </>
           ) : null}
-        </Card>
 
-        <Card className="pay-summary">
-          <div style={{ fontSize: 12.5, color: "var(--muted)" }}>{t("订单摘要")}</div>
-          <div style={{ marginTop: 6, fontSize: 14.5, fontWeight: 650 }}>
+          <div className="checkout-tips">
+            <div className="checkout-tips-title">{t("支付说明")}</div>
+            <ol>
+              <li>{t("确认订单后进入收银台，用微信或支付宝扫码")}</li>
+              <li>{t("支付成功后由通道回调，本页额度即时到账")}</li>
+              <li>{t("单笔 ¥1 起，未支付订单 30 分钟内有效，可随时取消")}</li>
+            </ol>
+          </div>
+        </div>
+
+        <div className="checkout-side">
+          <div style={{ fontSize: 12, color: "var(--muted2)" }}>{t("订单摘要")}</div>
+          <div style={{ marginTop: 4, fontSize: 13.5, fontWeight: 650 }}>
             {mode === "package" ? picked?.name ?? t("未选择套餐") : t("自定义充值")}
           </div>
 
-          <div style={{ marginTop: 18, fontSize: 12, color: "var(--muted2)" }}>{t("应付金额")}</div>
-          <div
-            className="num"
-            style={{ fontSize: 34, fontWeight: 760, letterSpacing: "-0.02em", lineHeight: 1.15 }}
-          >
+          <div style={{ marginTop: 16, fontSize: 12, color: "var(--muted2)" }}>{t("应付金额")}</div>
+          <div className="num" style={{ fontSize: 30, fontWeight: 760, letterSpacing: "-0.02em", lineHeight: 1.2 }}>
             ¥{amountPreview.toFixed(2)}
           </div>
 
-          <div
-            style={{
-              marginTop: 14,
-              padding: "10px 12px",
-              borderRadius: 12,
-              background: "var(--card2)",
-              display: "grid",
-              gap: 6,
-              fontSize: 12.5,
-            }}
-          >
+          <div style={{ marginTop: 12, display: "grid", gap: 6, fontSize: 12.5 }}>
             <div className="between">
-              <span style={{ color: "var(--muted)" }}>{t("到账额度")}</span>
+              <span style={{ color: "var(--muted2)" }}>{t("到账额度")}</span>
               <span className="num" style={{ fontWeight: 700, color: "var(--primary-text)" }}>
                 {usd(creditPreview, 2)}
               </span>
             </div>
             <div className="between">
-              <span style={{ color: "var(--muted)" }}>{t("折算汇率")}</span>
-              <span className="num" style={{ color: "var(--muted2)" }}>
-                1 USD = ¥{rate.toFixed(2)}
-              </span>
+              <span style={{ color: "var(--muted2)" }}>{t("折算汇率")}</span>
+              <span className="num" style={{ color: "var(--muted)" }}>1 USD = ¥{rate.toFixed(2)}</span>
             </div>
           </div>
 
           <button
-            className="btn btn-primary"
-            style={{ width: "100%", justifyContent: "center", marginTop: 16, height: 42 }}
+            className="btn btn-primary checkout-submit"
+            style={{ width: "100%", justifyContent: "center", height: 42, marginTop: 18 }}
             onClick={submit}
             disabled={busy || amountPreview <= 0}
           >
             {busy ? t("下单中…") : amountPreview <= 0 ? t("请先选择套餐") : t("去支付")}
           </button>
           <div style={{ marginTop: 10, fontSize: 11.5, lineHeight: 1.7, color: "var(--muted2)" }}>
-            {t("下单后进入收银台扫码支付，到账后额度立即可用于全部模型。")}
+            {t("下单后进入收银台扫码，到账额度立即可用于全部模型。")}
           </div>
-        </Card>
-      </div>
+        </div>
+      </Card>
 
       <Card>
         <div className="card-head">
