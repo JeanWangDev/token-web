@@ -83,6 +83,7 @@ export type UpstreamChannel = {
   type: string;
   baseUrl: string;
   path?: string;
+  proxyUrl?: string | null;
   region?: string;
   models?: string;
   weight: number;
@@ -101,6 +102,8 @@ export type ChannelUpsert = {
   type?: string;
   baseUrl?: string;
   path?: string;
+  /** 出口代理，如 http://127.0.0.1:7897；海外服务器留空 */
+  proxyUrl?: string;
   region?: string;
   models?: string;
   weight?: number;

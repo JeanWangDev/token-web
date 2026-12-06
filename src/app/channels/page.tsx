@@ -25,6 +25,7 @@ const TYPE_LABEL: Record<string, string> = {
 };
 
 type Draft = Required<Pick<ChannelUpsert, "name" | "type" | "baseUrl" | "path" | "models">> & {
+  proxyUrl: string;
   priority: number;
   weight: number;
   status: string;
@@ -36,6 +37,7 @@ const EMPTY: Draft = {
   type: "openai",
   baseUrl: "",
   path: "/chat/completions",
+  proxyUrl: "",
   models: "",
   priority: 10,
   weight: 100,
@@ -93,6 +95,7 @@ export default function ChannelsPage() {
       type: c.type || "openai",
       baseUrl: c.baseUrl || "",
       path: c.path || (c.type === "anthropic" ? "/messages" : "/chat/completions"),
+      proxyUrl: c.proxyUrl || "",
       models: c.models || "",
       priority: c.priority ?? 10,
       weight: c.weight ?? 100,
@@ -425,6 +428,9 @@ export default function ChannelsPage() {
         </div>
         <Field label="Base URL" hint="不含路径，例如 https://api.deepseek.com/v1">
           <input className="input mono" value={draft.baseUrl} onChange={(e) => setDraft({ ...draft, baseUrl: e.target.value })} />
+        </Field>
+        <Field label="出口代理（可选）" hint="本地联调 OpenAI 时填 http://127.0.0.1:7897；服务器直连则留空">
+          <input className="input mono" value={draft.proxyUrl} onChange={(e) => setDraft({ ...draft, proxyUrl: e.target.value })} placeholder="http://127.0.0.1:7897" />
         </Field>
         <Field label="承载模型" hint="逗号分隔；需要改上游模型名时写 local=upstream">
           <input className="input mono" value={draft.models} onChange={(e) => setDraft({ ...draft, models: e.target.value })} placeholder="deepseek-flash,deepseek-v4-pro" />
