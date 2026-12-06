@@ -1,6 +1,8 @@
 import { api } from "@/services/api-client";
 import type {
   ApiKey,
+  ChatConversation,
+  ChatMessage,
   PayMeta,
   PayOrderInfo,
   AuthResult,
@@ -232,4 +234,24 @@ export const ProfileApi = {
     }),
   ledger: (limit = 20) =>
     api.request<{ items: LedgerEntry[]; balance: number }>(`/api/profile/ledger?limit=${limit}`),
+};
+
+/* ───────── 控制台对话 ───────── */
+export const ChatApi = {
+  conversations: () =>
+    api.request<{ items: ChatConversation[] }>("/api/chat/conversations"),
+  create: (model: string, title?: string) =>
+    api.request<{ id: number }>("/api/chat/conversations", {
+      method: "POST",
+      data: { model, title },
+    }),
+  rename: (id: number, title: string) =>
+    api.request<{ ok: boolean }>(`/api/chat/conversations/${id}`, {
+      method: "PATCH",
+      data: { title },
+    }),
+  remove: (id: number) =>
+    api.request<{ ok: boolean }>(`/api/chat/conversations/${id}`, { method: "DELETE" }),
+  messages: (id: number) =>
+    api.request<{ items: ChatMessage[] }>(`/api/chat/conversations/${id}/messages`),
 };

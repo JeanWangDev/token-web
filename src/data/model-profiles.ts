@@ -250,6 +250,93 @@ const P: ModelProfile[] = [
     },
     aliasOf: "deepseek-flash",
   },
+  {
+    key: "gpt-4o-mini",
+    family: { zh: "OpenAI · 轻量多模态", en: "OpenAI · Light multimodal" },
+    tagline: { zh: "便宜量大的日常档", en: "The everyday cheap tier" },
+    summary: {
+      zh: "OpenAI 的轻量多模态模型，文本与图片输入都支持，价格是同代旗舰的十分之一左右。适合分类打标、信息抽取、客服问答、代码补全这类高频低难度请求，也是做批量任务时最经济的默认选择。",
+      en: "OpenAI's light multimodal model at roughly a tenth of flagship pricing. A sensible default for classification, extraction, support Q&A and code completion at scale.",
+    },
+    bestFor: [
+      { zh: "批量分类与信息抽取", en: "Batch classification and extraction" },
+      { zh: "客服 / FAQ 自动应答", en: "Support and FAQ automation" },
+      { zh: "代码补全与注释生成", en: "Code completion and docstrings" },
+    ],
+    rating: { reasoning: 3.5, coding: 3.9, chinese: 3.8, speed: 4.5, value: 4.7 },
+    caps: ["vision", "tools", "json", "cheap", "fast"],
+    specs: {
+      maxOutput: 16384,
+      knowledge: "2023-10",
+      release: "2024-07",
+      input: { zh: "文本 / 图片", en: "Text / Image" },
+      output: { zh: "文本", en: "Text" },
+      languages: { zh: "中 / 英 / 多语种", en: "ZH / EN / multi" },
+      limit: "按渠道配额",
+    },
+    notes: {
+      zh: "复杂推理任务建议切到旗舰或推理档，轻量档在多步逻辑上容易跳步。",
+      en: "Switch to a flagship or reasoning tier for multi-step logic; the light tier tends to skip steps.",
+    },
+  },
+  {
+    key: "gpt-4o",
+    family: { zh: "OpenAI · 多模态旗舰", en: "OpenAI · Multimodal flagship" },
+    tagline: { zh: "图文混合与工具编排的主力", en: "Flagship for mixed media and tool loops" },
+    summary: {
+      zh: "OpenAI 上一代多模态旗舰，文本、图片统一编码，工具调用与结构化输出成熟稳定。生态兼容性最好的一档：主流 SDK、Agent 框架默认都按它的协议实现，接第三方工具时踩坑最少。",
+      en: "The previous-generation multimodal flagship: unified text/image encoding, mature tool calling and structured output. Best ecosystem compatibility — most SDKs and agent frameworks target its protocol.",
+    },
+    bestFor: [
+      { zh: "图文混合理解（截图、票据、图表）", en: "Mixed media understanding" },
+      { zh: "Function calling 工具编排", en: "Function-calling tool loops" },
+      { zh: "需要严格 JSON 输出的业务流", en: "Strict JSON pipelines" },
+    ],
+    rating: { reasoning: 4.3, coding: 4.4, chinese: 4.4, speed: 4.0, value: 3.4 },
+    caps: ["vision", "tools", "json", "coding", "long"],
+    specs: {
+      maxOutput: 16384,
+      knowledge: "2023-10",
+      release: "2024-05",
+      input: { zh: "文本 / 图片", en: "Text / Image" },
+      output: { zh: "文本", en: "Text" },
+      languages: { zh: "中 / 英 / 多语种", en: "ZH / EN / multi" },
+      limit: "按渠道配额",
+    },
+    notes: {
+      zh: "长文档与多轮 Agent 场景可优先考虑推理档；单纯对话与图像描述用轻量档更划算。",
+      en: "Prefer a reasoning tier for long documents and agent loops; the light tier is cheaper for plain chat and image captioning.",
+    },
+  },
+  {
+    key: "o4-mini",
+    family: { zh: "OpenAI · 推理档", en: "OpenAI · Reasoning" },
+    tagline: { zh: "会先想再答的小型推理模型", en: "Small reasoning model that thinks first" },
+    summary: {
+      zh: "OpenAI 的推理系列轻量款：回答前先生成思考过程，数学、代码、逻辑链路题的正确率明显高于同价位对话模型。代价是首字延迟更高、输出里含推理 token，交互式场景要预留等待时间。",
+      en: "A light member of OpenAI's reasoning line: it thinks before answering, which lifts accuracy on math, code and logic. The trade-off is higher time-to-first-token and reasoning tokens in the billed output.",
+    },
+    bestFor: [
+      { zh: "数学与逻辑推理题", en: "Math and logic problems" },
+      { zh: "复杂缺陷定位与算法改写", en: "Hard debugging and algorithm rewrites" },
+      { zh: "需要自检的多步任务", en: "Multi-step tasks needing self-check" },
+    ],
+    rating: { reasoning: 4.7, coding: 4.5, chinese: 4.0, speed: 2.8, value: 4.2 },
+    caps: ["reasoning", "coding", "tools", "json", "long"],
+    specs: {
+      maxOutput: 100000,
+      knowledge: "2024-06",
+      release: "2025-04",
+      input: { zh: "文本 / 图片", en: "Text / Image" },
+      output: { zh: "文本", en: "Text" },
+      languages: { zh: "中 / 英 / 多语种", en: "ZH / EN / multi" },
+      limit: "按渠道配额",
+    },
+    notes: {
+      zh: "推理 token 也计费，长思考链的成本会高于表面输出；简单问答别用它。",
+      en: "Reasoning tokens are billed, so long chains cost more than the visible output — skip it for simple Q&A.",
+    },
+  },
 ];
 
 /** 按名称匹配（最长前缀优先），没有资料时返回 null */
@@ -278,6 +365,13 @@ export const VENDOR_META: Record<string, VendorMeta> = {
     hq: { zh: "杭州", en: "Hangzhou" },
     region: { zh: "cn-hangzhou / cn-beijing", en: "cn-hangzhou / cn-beijing" },
     docs: "https://help.aliyun.com/zh/model-studio/",
+  },
+  OpenAI: {
+    zh: "OpenAI",
+    en: "OpenAI",
+    hq: { zh: "旧金山", en: "San Francisco" },
+    region: { zh: "global 多区域", en: "global multi-region" },
+    docs: "https://platform.openai.com/docs",
   },
   DeepSeek: {
     zh: "深度求索",
@@ -373,7 +467,7 @@ export const BILLING_RULES: Bi[] = [
 export const VENDOR_MARK: Record<string, { glyph: string; tone: string; logo?: string; brand?: string }> = {
   Alibaba: { glyph: "Q", tone: "qwen", logo: "/logos/alibaba.svg", brand: "#FF6A00" },
   DeepSeek: { glyph: "D", tone: "ds", logo: "/logos/deepseek.svg", brand: "#4D6BFE" },
-  OpenAI: { glyph: "O", tone: "openai" },
+  OpenAI: { glyph: "O", tone: "openai", brand: "#10A37F" },
   Anthropic: { glyph: "A", tone: "claude" },
   Google: { glyph: "G", tone: "gemini" },
   Meta: { glyph: "M", tone: "meta" },
@@ -384,6 +478,9 @@ export const VENDOR_MARK: Record<string, { glyph: string; tone: string; logo?: s
  * 本站挂牌价按官方价约 8 折定价，列表与详情用它算折扣，保证「不高于官方、也不打价格战」。
  */
 export const OFFICIAL_PRICE: Record<string, { input: number; output: number }> = {
+  "gpt-4o": { input: 2.5, output: 10 },
+  "gpt-4o-mini": { input: 0.15, output: 0.6 },
+  "o4-mini": { input: 1.1, output: 4.4 },
   "qwen4-max": { input: 1.76, output: 5.29 },
   "qwen3.8-max": { input: 2.11, output: 6.34 },
   "qwen3.8-flash": { input: 0.1409, output: 0.4754 },

@@ -19,6 +19,7 @@ import {
   LineChart,
   LogOut,
   Menu,
+  MessageSquare,
   Moon,
   Palette,
   PanelLeft,
@@ -50,6 +51,7 @@ const NAV_GROUPS: {
   {
     title: "nav.group.models",
     items: [
+      { href: "/chat", key: "nav.chat", icon: MessageSquare },
       { href: "/models", key: "nav.models", icon: Layers },
       { href: "/keys", key: "nav.keys", icon: KeyRound },
       { href: "/usage", key: "nav.usage", icon: LineChart },

@@ -201,3 +201,25 @@ export interface PayOrderInfo {
   balance?: number;
   duplicated?: boolean;
 }
+
+/* ── 控制台对话 ── */
+export interface ChatConversation {
+  id: number;
+  title: string;
+  model: string;
+  messageCount: number;
+  totalCost: number;
+  updatedAt: string;
+}
+
+export interface ChatMessage {
+  id: number;
+  role: "user" | "assistant" | "system" | string;
+  content: string;
+  model?: string | null;
+  cost?: number;
+  status?: string;
+  createdAt: string;
+  inputTokens?: number;
+  outputTokens?: number;
+}
