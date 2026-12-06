@@ -151,6 +151,8 @@ export default function ModelsPage() {
   const [caps, setCaps] = useState<CapKey[]>([]);
   const [sort, setSort] = useState<"reco" | "price" | "ctx" | "latency">("reco");
   const [unit, setUnit] = useState<"1M" | "1K">("1M");
+  /** 目录里的带日期快照（如 gpt-5-2025-08-07）默认折叠，避免同一代模型刷屏 */
+  const [versions, setVersions] = useState<"stable" | "all">("stable");
   const [detail, setDetail] = useState<Model | null>(null);
   const [compare, setCompare] = useState<number[]>([]);
   const [comparing, setComparing] = useState(false);
@@ -228,6 +230,10 @@ export default function ModelsPage() {
   const list = useMemo(() => {
     let rows = models.filter((m) => {
       if (vendor !== "all" && m.vendor !== vendor) return false;
+      // 折叠日期快照：搜索里显式搜到它的名字时不折叠
+      if (versions === "stable" && /-\d{4}-\d{2}-\d{2}$/.test(m.name)) {
+        if (!q || !m.name.toLowerCase().includes(q.toLowerCase())) return false;
+      }
       if (caps.length) {
         const p = resolveProfile(m.name);
         if (!p) return false;
@@ -258,11 +264,14 @@ export default function ModelsPage() {
         const aa = pa?.aliasOf ? 1 : 0;
         const ab = pb?.aliasOf ? 1 : 0;
         if (aa !== ab) return aa - ab;
-        return (pb?.rating.reasoning ?? 0) - (pa?.rating.reasoning ?? 0);
+        // 推荐序 = 能力 + 价格两头都算：只按推理排会把一屏全是 pro 档摆在最前面
+        const score = (p: ModelProfile | null) =>
+          (p?.rating.reasoning ?? 0) * 0.65 + (p?.rating.value ?? 0) * 0.35;
+        return score(pb) - score(pa);
       });
     }
     return rows;
-  }, [models, vendor, caps, q, sort, lang]);
+  }, [models, vendor, caps, q, sort, lang, versions]);
 
   const maxCtx = useMemo(() => Math.max(0, ...models.map((m) => m.contextLimit ?? 0)), [models]);
   const hasLive = useMemo(
@@ -367,6 +376,18 @@ export default function ModelsPage() {
                   {CAP_META[c][lang]}
                 </button>
               ))}
+            </div>
+          </div>
+
+          <div className="rail-block">
+            <div className="rail-title">{lang === "zh" ? "版本" : "Version"}</div>
+            <div className="rail-unit">
+              <button data-on={versions === "stable"} onClick={() => setVersions("stable")}>
+                {lang === "zh" ? "当前版" : "Latest"}
+              </button>
+              <button data-on={versions === "all"} onClick={() => setVersions("all")}>
+                {lang === "zh" ? "含快照" : "Snapshots"}
+              </button>
             </div>
           </div>
 
@@ -694,11 +715,11 @@ function ModelDetail({
           <div className="dtl-meta">
             {VENDOR_META[model.vendor]?.[lang] ?? model.vendor}
             {VENDOR_META[model.vendor] ? ` · ${VENDOR_META[model.vendor].region[lang]}` : ""} ·{" "}
-            {model.groupName} · {p?.specs.release ?? "—"} {lang === "zh" ? "上线" : "release"}
+            {model.groupName}{p?.specs.release && p.specs.release !== "—" ? ` · ${p.specs.release} ${lang === "zh" ? "上线" : "release"}` : ""}
           </div>
         </div>
         <div className="dtl-headcaps">
-          <EndpointChips />
+          <EndpointChips raw={model.endpoints} />
           {(p?.caps ?? []).map((c) => (
             <span key={c}>{CAP_META[c][lang]}</span>
           ))}
@@ -935,12 +956,15 @@ function ModelDetail({
 
 /* ───────────────────────── 端点 / 可用性色带 / 趋势 ───────────────────────── */
 
-const ENDPOINTS = ["openai", "openai-response", "anthropic"];
-
-function EndpointChips() {
+/** 只展示该模型真实挂的协议，避免出现「OpenAI 模型可走 anthropic」这种假标签 */
+function EndpointChips({ raw }: { raw?: string }) {
+  const list = (raw || "openai")
+    .split(/[,\s]+/)
+    .map((s) => s.trim())
+    .filter(Boolean);
   return (
     <div className="ep-chips">
-      {ENDPOINTS.map((e) => (
+      {Array.from(new Set(list)).map((e) => (
         <span key={e}>{e}</span>
       ))}
     </div>

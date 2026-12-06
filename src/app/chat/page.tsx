@@ -173,6 +173,16 @@ export default function ChatPage() {
     }
   }, [loadMessages]);
 
+  /* 从 URL 直接进来时，选择器要跟着会话自己的模型走，而不是默认模型 */
+  const modelSynced = useRef<number | null>(null);
+  useEffect(() => {
+    if (!activeId || modelSynced.current === activeId) return;
+    const conv = conversations.find((x) => x.id === activeId);
+    if (!conv?.model) return;
+    modelSynced.current = activeId;
+    setModel(conv.model);
+  }, [activeId, conversations]);
+
   const selectConversation = useCallback(
     (id: number) => {
       setActiveId(id);

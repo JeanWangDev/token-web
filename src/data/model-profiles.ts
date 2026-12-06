@@ -339,11 +339,130 @@ const P: ModelProfile[] = [
   },
 ];
 
-/** 按名称匹配（最长前缀优先），没有资料时返回 null */
+/**
+ * OpenAI 目录模型数量多（同一代有标准 / mini / nano / pro 及日期快照），
+ * 逐条手写不现实。这里按「档位」推导一份通用资料：同档位共用画像，
+ * 硬数据（价格 / 上下文）仍然全部来自接口，不在前端硬编码。
+ */
+type Tier = "pro" | "standard" | "mini" | "nano";
+
+function openaiTier(n: string): Tier {
+  if (/-pro$|pro-\d{4}/.test(n)) return "pro";
+  if (n.includes("nano")) return "nano";
+  if (n.includes("mini") || n.includes("luna")) return "mini";
+  return "standard";
+}
+
+const TIER_BASE: Record<
+  Tier,
+  {
+    label: Bi;
+    tagline: Bi;
+    summary: Bi;
+    rating: ModelProfile["rating"];
+    caps: CapKey[];
+  }
+> = {
+  pro: {
+    label: { zh: "顶级推理档", en: "Top reasoning tier" },
+    tagline: { zh: "难任务才开的重型推理档", en: "Heavy reasoning tier for the hardest tasks" },
+    summary: {
+      zh: "OpenAI 的 pro 档：思考链最长、单次可推理的步骤最多，适合把「一次做对」看得比成本更重的任务。代价是价格高一个量级、首字延迟明显，交互式对话体感偏慢，建议只在一批任务里挑最难的几条丢给它。",
+      en: "OpenAI's pro tier: the longest thinking budget and the deepest per-call reasoning. It trades cost and latency for accuracy, so route only the hardest items here.",
+    },
+    rating: { reasoning: 4.9, coding: 4.8, chinese: 4.6, speed: 2.6, value: 2.1 },
+    caps: ["reasoning", "coding", "vision", "tools", "long", "json"],
+  },
+  standard: {
+    label: { zh: "通用旗舰档", en: "General flagship" },
+    tagline: { zh: "日常主力：写代码、长文分析、工具编排", en: "Day-to-day workhorse for code, long docs and tools" },
+    summary: {
+      zh: "OpenAI 的标准旗舰档：质量、延迟、单价三者平衡得最好的一档，绝大多数生产流量都应该走这里。跨文件改代码、长材料抽取、多轮 function calling 都稳，中文表达也比早期版本自然。",
+      en: "The balanced flagship: best mix of quality, latency and price, and where most production traffic belongs. Handles cross-file edits, long-document extraction and multi-turn tool calls reliably.",
+    },
+    rating: { reasoning: 4.6, coding: 4.6, chinese: 4.5, speed: 3.6, value: 3.7 },
+    caps: ["reasoning", "coding", "vision", "tools", "long", "json"],
+  },
+  mini: {
+    label: { zh: "轻量档", en: "Light tier" },
+    tagline: { zh: "高并发的性价比档", en: "Cost-efficient tier for high concurrency" },
+    summary: {
+      zh: "OpenAI 的 mini 档：质量略低于旗舰但单价低一个量级，适合分类、抽取、摘要、客服这类结构化高并发任务。复杂推理会明显掉分，需要稳定正确率的长链条任务别省这点钱。",
+      en: "The mini tier: slightly below flagship quality at a fraction of the price, ideal for classification, extraction, summaries and support traffic. It does drop off on deep reasoning.",
+    },
+    rating: { reasoning: 4.0, coding: 4.2, chinese: 4.1, speed: 4.7, value: 4.7 },
+    caps: ["reasoning", "coding", "vision", "tools", "json", "cheap", "fast"],
+  },
+  nano: {
+    label: { zh: "极速档", en: "Ultra-light tier" },
+    tagline: { zh: "最便宜最快，干粗活", en: "Cheapest and fastest for bulk work" },
+    summary: {
+      zh: "OpenAI 的 nano 档：延迟最低、单价最低，用于海量简单判断——打标签、意图识别、格式校验、给长文档做初筛。别指望它扛复杂推理，它的价值在于把量做起来而账单几乎不动。",
+      en: "The nano tier: lowest latency and price for huge volumes of simple decisions — tagging, intent detection, format checks, first-pass filtering. Not for hard reasoning.",
+    },
+    rating: { reasoning: 3.4, coding: 3.8, chinese: 3.6, speed: 4.9, value: 4.9 },
+    caps: ["vision", "tools", "json", "cheap", "fast"],
+  },
+};
+
+function derivedProfile(name: string): ModelProfile | null {
+  const n = name.toLowerCase();
+  if (!/^(gpt-|o\d|chat-latest)/.test(n)) return null;
+  const tier = openaiTier(n);
+  const base = TIER_BASE[tier];
+  const snapshot = /\d{4}-\d{2}-\d{2}/.test(n);
+  return {
+    key: n,
+    family: { zh: `OpenAI · ${base.label.zh}`, en: `OpenAI · ${base.label.en}` },
+    tagline: base.tagline,
+    summary: snapshot
+      ? {
+          zh: `${base.summary.zh}\n\n这是一个带日期后缀的固定快照版本，指向渠道权重不变、行为不会随上游升级漂移的同一份权重；做回归测试或对输出稳定性有要求时选它。`,
+          en: `${base.summary.en}\n\nA dated snapshot pinned to fixed weights, so behaviour will not drift with upstream upgrades — the right pick for regression tests.`,
+        }
+      : base.summary,
+    bestFor:
+      tier === "pro"
+        ? [
+            { zh: "一次做对优先的难题", en: "Hard problems where correctness wins" },
+            { zh: "复杂数学与算法推导", en: "Math and algorithm derivations" },
+            { zh: "关键代码的深度审查", en: "Deep review of critical code" },
+          ]
+        : tier === "nano"
+          ? [
+              { zh: "批量打标签与分类", en: "Bulk tagging and classification" },
+              { zh: "意图识别与路由", en: "Intent detection and routing" },
+              { zh: "长材料的初筛与摘要", en: "First-pass filtering and summaries" },
+            ]
+          : [
+              { zh: "业务代码的日常编写与改动", en: "Everyday coding and edits" },
+              { zh: "长文档抽取与结构化输出", en: "Long-document extraction to JSON" },
+              { zh: "多轮工具调用的 Agent", en: "Multi-turn tool-using agents" },
+            ],
+    rating: base.rating,
+    caps: base.caps,
+    specs: {
+      maxOutput: 100000,
+      knowledge: "未公开",
+      release: snapshot ? (/\d{4}-\d{2}/.exec(n)?.[0] ?? "—") : "—",
+      input: { zh: "文本 / 图片", en: "Text / Image" },
+      output: { zh: "文本", en: "Text" },
+      languages: { zh: "中 / 英 / 多语种", en: "ZH / EN / multi" },
+      limit: "按渠道配额",
+    },
+    notes: {
+      zh: "同代模型共用上游账号池，价格按档位区分；具体单价与上下文以上方计费卡为准。",
+      en: "Same-generation models share the upstream pool and differ by tier; see the billing card for exact prices and context.",
+    },
+    aliasOf: undefined,
+  };
+}
+
+/** 按名称匹配（最长前缀优先），没有手写资料时按档位推导；完全陌生返回 null */
 export function resolveProfile(name: string): ModelProfile | null {
   const n = (name || "").toLowerCase();
   const hit = [...P].sort((a, b) => b.key.length - a.key.length).find((p) => n.startsWith(p.key));
-  return hit ?? null;
+  return hit ?? derivedProfile(n);
 }
 
 
@@ -417,19 +536,22 @@ export interface TimeRule {
 export const TIME_RULES: TimeRule[] = [
   {
     type: "offpeak",
-    window: "00:00 – 08:00",
+    window: "00:00 – 08:00 · 周末全天",
     factor: 0.8,
-    note: { zh: "谷时 8 折，夜间批处理、离线标注最划算", en: "20% off — best for batch and offline jobs" },
+    note: {
+      zh: "夜间与周末 8 折，批处理、离线标注最划算",
+      en: "20% off at night and weekends — best for batch jobs",
+    },
   },
   {
     type: "peak",
-    window: "08:00 – 24:00",
+    window: "工作日 08:00 – 24:00",
     factor: 1,
-    note: { zh: "标准价，节假日按谷时计", en: "Standard rate; holidays billed at off-peak" },
+    note: { zh: "标准价，按请求开始时刻判定", en: "Standard rate, judged at request start" },
   },
 ];
 
-/** 阶梯折扣：按自然月累计消费，达到次日 00:00 生效 */
+/** 阶梯折扣：按自然月累计消费取档，触发后从下一笔开始生效 */
 export const MONTHLY_TIERS: { from: number; factor: number }[] = [
   { from: 500, factor: 0.98 },
   { from: 2000, factor: 0.95 },
@@ -480,7 +602,27 @@ export const VENDOR_MARK: Record<string, { glyph: string; tone: string; logo?: s
 export const OFFICIAL_PRICE: Record<string, { input: number; output: number }> = {
   "gpt-4o": { input: 2.5, output: 10 },
   "gpt-4o-mini": { input: 0.15, output: 0.6 },
+  "gpt-4o-2024-08-06": { input: 2.5, output: 10 },
+  "gpt-4o-2024-11-20": { input: 2.5, output: 10 },
+  "gpt-4o-mini-2024-07-18": { input: 0.15, output: 0.6 },
   "o4-mini": { input: 1.1, output: 4.4 },
+  "gpt-4.1": { input: 2.0, output: 8 },
+  "gpt-4.1-2025-04-14": { input: 2.0, output: 8 },
+  "gpt-4.1-mini": { input: 0.4, output: 1.6 },
+  "gpt-4.1-mini-2025-04-14": { input: 0.4, output: 1.6 },
+  "gpt-5": { input: 1.25, output: 10 },
+  "gpt-5-2025-08-07": { input: 1.25, output: 10 },
+  "gpt-5-mini": { input: 0.25, output: 2 },
+  "gpt-5-mini-2025-08-07": { input: 0.25, output: 2 },
+  "gpt-5-nano": { input: 0.05, output: 0.4 },
+  "gpt-5-nano-2025-08-07": { input: 0.05, output: 0.4 },
+  "gpt-5-pro": { input: 15, output: 120 },
+  "gpt-5-pro-2025-10-06": { input: 15, output: 120 },
+  "gpt-5.1": { input: 1.25, output: 10 },
+  "gpt-5.1-2025-11-13": { input: 1.25, output: 10 },
+  "chat-latest": { input: 1.25, output: 10 },
+  o3: { input: 2.0, output: 8 },
+  "o3-2025-04-16": { input: 2.0, output: 8 },
   "qwen4-max": { input: 1.76, output: 5.29 },
   "qwen3.8-max": { input: 2.11, output: 6.34 },
   "qwen3.8-flash": { input: 0.1409, output: 0.4754 },
