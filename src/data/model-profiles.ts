@@ -589,7 +589,7 @@ export const BILLING_RULES: Bi[] = [
 export const VENDOR_MARK: Record<string, { glyph: string; tone: string; logo?: string; brand?: string }> = {
   Alibaba: { glyph: "Q", tone: "qwen", logo: "/logos/alibaba.svg", brand: "#FF6A00" },
   DeepSeek: { glyph: "D", tone: "ds", logo: "/logos/deepseek.svg", brand: "#4D6BFE" },
-  OpenAI: { glyph: "O", tone: "openai", brand: "#10A37F" },
+  OpenAI: { glyph: "O", tone: "openai", logo: "/logos/openai.svg", brand: "#10A37F" },
   Anthropic: { glyph: "A", tone: "claude" },
   Google: { glyph: "G", tone: "gemini" },
   Meta: { glyph: "M", tone: "meta" },

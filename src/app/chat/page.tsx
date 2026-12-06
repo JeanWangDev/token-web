@@ -10,7 +10,6 @@ import {
 } from "react";
 import {
   ArrowUp,
-  Bot,
   Check,
   ChevronDown,
   Copy,
@@ -27,6 +26,7 @@ import { useToast } from "@/components/ui";
 import { ChatApi, CatalogApi } from "@/services/api";
 import type { ChatConversation, ChatMessage, Model } from "@/types/api";
 import { useI18n } from "@/lib/i18n";
+import { VENDOR_MARK } from "@/data/model-profiles";
 import { getToken } from "@/utils/auth-cookie";
 
 const COPY = {
@@ -92,6 +92,29 @@ function fmtCtx(n: number | undefined) {
   if (!n) return "—";
   if (n >= 1_000_000) return `${(n / 1_000_000).toFixed(n % 1_000_000 === 0 ? 0 : 1)}M`;
   return `${Math.round(n / 1000)}K`;
+}
+
+/** 厂商标记：有 logo 用 logo，没有就退回字母徽标，避免所有模型都顶一个通用机器人图标 */
+function ModelMark({ vendor, size = 16 }: { vendor?: string; size?: number }) {
+  const m = vendor ? VENDOR_MARK[vendor] : undefined;
+  const box = { width: size, height: size } as const;
+  if (m?.logo) {
+    return (
+      <span className="chat-mark" data-tone={m.tone} style={box}>
+        <img src={m.logo} alt={vendor} style={box} />
+      </span>
+    );
+  }
+  const glyph = m?.glyph ?? (vendor ? vendor.slice(0, 1).toUpperCase() : "?");
+  return (
+    <span
+      className="chat-mark is-glyph"
+      data-tone={m?.tone ?? "misc"}
+      style={{ ...box, fontSize: Math.max(8, Math.round(size * 0.58)) }}
+    >
+      {glyph}
+    </span>
+  );
 }
 
 export default function ChatPage() {
@@ -460,7 +483,17 @@ export default function ChatPage() {
       const key = m.vendor || "other";
       map.set(key, [...(map.get(key) ?? []), m]);
     }
-    return [...map.entries()];
+    const list = [...map.entries()];
+    // 当前模型所属厂商置顶，省得在 40 个 OpenAI 模型下面翻
+    const cur = currentModel?.vendor;
+    if (!cur) return list;
+    return list.sort((a, b) => (a[0] === cur ? -1 : b[0] === cur ? 1 : 0));
+  }, [currentModel?.vendor, models]);
+
+  const vendorByName = useMemo(() => {
+    const map = new Map<string, string>();
+    for (const m of models) map.set(m.name, m.vendor);
+    return map;
   }, [models]);
 
   return (
@@ -522,7 +555,7 @@ export default function ChatPage() {
           <header className="chat-head">
             <div className="chat-model">
               <button className="chat-model-btn" onClick={() => setModelOpen((v) => !v)}>
-                <Bot size={15} />
+                <ModelMark vendor={currentModel?.vendor} size={16} />
                 <span>{model || activeConv?.model || c.model}</span>
                 <ChevronDown size={14} />
               </button>
@@ -542,7 +575,8 @@ export default function ChatPage() {
                               setModelOpen(false);
                             }}
                           >
-                            <span>{m.name}</span>
+                            <ModelMark vendor={m.vendor} size={14} />
+                            <span className="chat-model-name">{m.name}</span>
                             <em>
                               ${price(m.inputPrice)}/{price(m.outputPrice)}
                             </em>
@@ -571,7 +605,7 @@ export default function ChatPage() {
             {messages.length === 0 && !draft && !streaming && (
               <div className="chat-hero">
                 <div className="chat-hero-icon">
-                  <Bot size={22} />
+                  <ModelMark vendor={currentModel?.vendor} size={24} />
                 </div>
                 <h2>{c.title}</h2>
                 <p>{c.desc}</p>
@@ -579,13 +613,19 @@ export default function ChatPage() {
             )}
 
             {messages.map((m) => (
-              <ChatRow key={m.id} message={m} lang={lang as string} copy={c} />
+              <ChatRow
+                key={m.id}
+                message={m}
+                lang={lang as string}
+                copy={c}
+                vendor={m.model ? vendorByName.get(m.model) : undefined}
+              />
             ))}
 
             {streaming && (
               <div className="chat-row">
                 <div className="chat-avatar bot">
-                  <Bot size={16} />
+                  <ModelMark vendor={currentModel?.vendor} size={16} />
                 </div>
                 <div className="chat-body">
                   {reasoning && !draft && (
@@ -652,10 +692,12 @@ function ChatRow({
   message,
   lang,
   copy,
+  vendor,
 }: {
   message: ChatMessage;
   lang: string;
   copy: typeof COPY.zh;
+  vendor?: string;
 }) {
   const [copied, setCopied] = useState(false);
   const isUser = message.role === "user";
@@ -667,7 +709,7 @@ function ChatRow({
   return (
     <div className={`chat-row${isUser ? " is-user" : ""}`}>
       <div className={`chat-avatar${isUser ? " user" : " bot"}`}>
-        {isUser ? (lang === "en" ? "U" : "我") : <Bot size={16} />}
+        {isUser ? (lang === "en" ? "U" : "我") : <ModelMark vendor={vendor} size={16} />}
       </div>
       <div className="chat-body">
         {isUser ? (

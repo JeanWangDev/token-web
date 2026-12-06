@@ -3604,7 +3604,7 @@ textarea.input { height: auto; padding: 11px 13px; line-height: 1.6; resize: ver
 .chat-model-mask { position: fixed; inset: 0; z-index: 40; }
 .chat-model-menu {
   position: absolute; left: 0; top: 40px; z-index: 41;
-  width: 288px; max-height: 380px; overflow-y: auto; padding: 6px;
+  width: 320px; max-height: 420px; overflow-y: auto; padding: 6px;
   background: var(--elev); border: 1px solid var(--border);
   border-radius: var(--radius-sm); box-shadow: var(--shadow-lg);
 }
@@ -3617,8 +3617,23 @@ textarea.input { height: auto; padding: 11px 13px; line-height: 1.6; resize: ver
 }
 .chat-model-item:hover { background: var(--card2); }
 .chat-model-item.is-active { background: var(--accent-soft, var(--card2)); }
-.chat-model-item span { flex: 1; }
+.chat-model-item span.chat-model-name { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-model-item span.chat-mark { flex: 0 0 auto; }
 .chat-model-item em { font-style: normal; font-size: 11.5px; color: var(--muted2); font-family: var(--font-mono); }
+.chat-mark {
+  display: inline-grid; place-items: center; flex: 0 0 auto;
+  border-radius: 5px; overflow: hidden; line-height: 1;
+}
+.chat-mark img { display: block; width: 100%; height: 100%; object-fit: contain; }
+.chat-mark.is-glyph { color: #fff; font-weight: 700; font-family: var(--font-mono); letter-spacing: -.02em; }
+.chat-mark.is-glyph[data-tone="openai"] { background: linear-gradient(150deg, #10a37f, #0b7a5f); }
+.chat-mark.is-glyph[data-tone="ds"] { background: linear-gradient(150deg, #2b6ef0, #1743a8); }
+.chat-mark.is-glyph[data-tone="qwen"] { background: linear-gradient(150deg, #6f5bf0, #4b34d6); }
+.chat-mark.is-glyph[data-tone="claude"] { background: linear-gradient(150deg, #d97757, #b3512f); }
+.chat-mark.is-glyph[data-tone="gemini"] { background: linear-gradient(150deg, #4285f4, #1b5fd0); }
+.chat-mark.is-glyph[data-tone="meta"] { background: linear-gradient(150deg, #0866ff, #0543ad); }
+.chat-mark.is-glyph[data-tone="misc"] { background: linear-gradient(150deg, #64748b, #3f4a5a); }
+.chat-hero-icon .chat-mark { border-radius: 0; }
 .chat-head-right { display: flex; align-items: center; gap: 8px; }
 .chat-ctx {
   font-size: 11.5px; color: var(--muted); font-family: var(--font-mono);
