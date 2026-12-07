@@ -41,8 +41,8 @@
     "NEXT_PUBLIC_APP_ENV": "production",
     "NEXT_PUBLIC_CONSOLE_ORIGIN": "https://token.aipassly.com",
     "NEXT_PUBLIC_API_BASE": "",
-    "NEXT_PUBLIC_GATEWAY_URL": "https://api.aipassly.com",
-    "API_PROXY_TARGET": "https://api.aipassly.com"
+    "NEXT_PUBLIC_GATEWAY_URL": "https://token-api.aipassly.com",
+    "API_PROXY_TARGET": "https://token-api.aipassly.com"
   },
   "env": {
     "test": {
@@ -63,8 +63,8 @@
         "NEXT_PUBLIC_APP_ENV": "test",
         "NEXT_PUBLIC_CONSOLE_ORIGIN": "https://token-test.aipassly.com",
         "NEXT_PUBLIC_API_BASE": "",
-        "NEXT_PUBLIC_GATEWAY_URL": "https://api-test.aipassly.com",
-        "API_PROXY_TARGET": "https://api-test.aipassly.com"
+        "NEXT_PUBLIC_GATEWAY_URL": "https://token-test-api.aipassly.com",
+        "API_PROXY_TARGET": "https://token-test-api.aipassly.com"
       },
       "services": [
         {
@@ -91,8 +91,8 @@
         "NEXT_PUBLIC_APP_ENV": "test",
         "NEXT_PUBLIC_CONSOLE_ORIGIN": "https://token-test.aipassly.com",
         "NEXT_PUBLIC_API_BASE": "",
-        "NEXT_PUBLIC_GATEWAY_URL": "https://api-test.aipassly.com",
-        "API_PROXY_TARGET": "https://api-test.aipassly.com"
+        "NEXT_PUBLIC_GATEWAY_URL": "https://token-test-api.aipassly.com",
+        "API_PROXY_TARGET": "https://token-test-api.aipassly.com"
       },
       "services": [
         {

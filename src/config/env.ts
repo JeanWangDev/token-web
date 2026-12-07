@@ -4,8 +4,8 @@
  * 与 trading-client 保持同一套约定：用 NEXT_PUBLIC_APP_ENV 决定默认域名。
  *
  *   development → 控制台 localhost:3000        ｜ 网关 127.0.0.1:8080
- *   test        → 控制台 token-test.aipassly.com ｜ 网关 api-test.aipassly.com
- *   production  → 控制台 token.aipassly.com       ｜ 网关 api.aipassly.com
+ *   test        → 控制台 token-test.aipassly.com ｜ 网关 token-test-api.aipassly.com
+ *   production  → 控制台 token.aipassly.com       ｜ 网关 token-api.aipassly.com
  *
  * 显式设置 NEXT_PUBLIC_API_BASE / NEXT_PUBLIC_GATEWAY_URL / API_PROXY_TARGET
  * 时优先使用显式值，便于临时指向别的后端。
@@ -32,8 +32,8 @@ export const CONSOLE_ORIGIN_BY_ENV: Record<AppEnv, string> = {
 /** 网关（模型调用）域名：展示给用户复制的 base_url */
 export const API_ORIGIN_BY_ENV: Record<AppEnv, string> = {
   development: "http://127.0.0.1:8080",
-  test: "https://api-test.aipassly.com",
-  production: "https://api.aipassly.com",
+  test: "https://token-test-api.aipassly.com",
+  production: "https://token-api.aipassly.com",
 };
 
 export const CONSOLE_ORIGIN =

@@ -615,7 +615,7 @@ function CodeBlock({ model }: { model: Model }) {
   const [tab, setTab] = useState<"curl" | "python" | "node">("curl");
   const [copied, setCopied] = useState(false);
 
-  const baseUrl = `${GATEWAY_BASE_URL || "https://api.aipassly.com"}/v1`;
+  const baseUrl = `${GATEWAY_BASE_URL || "https://token-api.aipassly.com"}/v1`;
   const snippets: Record<string, string> = {
     curl: `curl ${baseUrl}/chat/completions \\
   -H "Authorization: Bearer $STARFLOW_KEY" \\
