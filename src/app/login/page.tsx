@@ -50,7 +50,6 @@ export default function LoginPage() {
   const [notice, setNotice] = useState("");
   const [captcha, setCaptcha] = useState("");
   const [captchaInput, setCaptchaInput] = useState("");
-  const [demoOpen, setDemoOpen] = useState(false);
 
   useEffect(() => setMounted(true), []);
 
@@ -329,36 +328,6 @@ export default function LoginPage() {
             <GoogleMark />
             {t("auth.login.google")}
           </button>
-
-          <div className="auth-demo">
-            <button type="button" className="auth-demo-head" onClick={() => setDemoOpen((v) => !v)}>
-              <span>{lang === "zh" ? "测试账号" : "Test account"}</span>
-              <span className="auth-demo-toggle">{demoOpen ? "−" : "+"}</span>
-            </button>
-            {demoOpen ? (
-              <div className="auth-demo-body">
-                <div>
-                  <span>demo@token.local</span>
-                  <span>demo123456</span>
-                </div>
-                <div>
-                  <span>admin@token.local</span>
-                  <span>admin123456</span>
-                </div>
-                <button
-                  type="button"
-                  className="auth-demo-fill"
-                  onClick={() => {
-                    setEmail("demo@token.local");
-                    setPassword("demo123456");
-                    setDemoOpen(false);
-                  }}
-                >
-                  {lang === "zh" ? "一键填入演示账号" : "Fill demo account"}
-                </button>
-              </div>
-            ) : null}
-          </div>
 
           <div className="auth-foot">
             {t("auth.login.noAccount")}
