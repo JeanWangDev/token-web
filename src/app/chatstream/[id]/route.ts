@@ -13,7 +13,7 @@ import { API_BASE, GATEWAY_BASE_URL } from "@/config/env";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
-const ORIGIN = (API_BASE || GATEWAY_BASE_URL).replace(/\/$/, "");
+const ORIGIN = (process.env.API_PROXY_TARGET || API_BASE || GATEWAY_BASE_URL).replace(/\/$/, "");
 
 export async function POST(
   req: NextRequest,
