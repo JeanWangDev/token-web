@@ -67,7 +67,7 @@ export default function BillingPage() {
 
   const amountPreview = mode === "package" ? (picked?.priceCny ?? 0) : customValue;
 
-  const submit = async (payType?: string) => {
+  const submit = async (payType?: string, openExternal = false) => {
     if (amountPreview <= 0) {
       toast("请选择套餐或填写充值金额", "err");
       return;
@@ -86,6 +86,9 @@ export default function BillingPage() {
       toast(t("支付通道暂不可用，请联系客服"), "err");
       return;
     }
+    // 先同步开一个空白标签，异步拿到第三方地址后再重定向，避免浏览器拦截弹窗
+    const externalWin =
+      openExternal && typeof window !== "undefined" ? window.open("", "_blank") : null;
     setBusy(true);
     try {
       const created = await PayApi.create({
@@ -95,8 +98,18 @@ export default function BillingPage() {
       });
       setOrders((prev) => [created, ...prev].slice(0, 20));
       const chosen = payType ?? payMethod;
+      // Web 端走第三方托管支付页：新标签打开通道返回的收银台地址
+      const external = created.qrContent || created.payUrl || "";
+      if (externalWin) {
+        if (/^https?:\/\//i.test(external)) {
+          externalWin.location.href = external;
+        } else {
+          externalWin.close();
+        }
+      }
       router.push(`/pay/${created.orderNo}${channel === "aggpay" ? `?m=${chosen}` : ""}`);
     } catch (err) {
+      externalWin?.close();
       toast(err instanceof Error ? err.message : t("下单失败"), "err");
     } finally {
       setBusy(false);
@@ -307,8 +320,8 @@ export default function BillingPage() {
                     disabled={busy || amountPreview <= 0}
                     onClick={() => {
                       setPayMethod(item.v);
-                      // 点「微信支付 / 支付宝」即下单并跳转收银台，少一次点击
-                      void submit(item.v);
+                      // 点「微信支付 / 支付宝」：下单后新标签打开第三方支付页，本页进收银台兜底
+                      void submit(item.v, true);
                     }}
                   >
                     {item.label}

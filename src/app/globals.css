@@ -3807,9 +3807,3 @@ textarea.input { height: auto; padding: 11px 13px; line-height: 1.6; resize: ver
 .doc-callout.warn { background: var(--orange-soft); border-color: transparent; color: var(--orange); }
 .doc-callout.bad { background: var(--red-soft); border-color: transparent; color: var(--red); }
 .doc-callout.ok { background: var(--green-soft); border-color: transparent; color: var(--green); }
-
-/* 收银台：手机上无法扫自己屏幕上的二维码，改为直接打开支付页 */
-.cashier-mobile-pay { display: none; }
-@media (max-width: 720px) {
-  .cashier-mobile-pay { display: inline-flex; }
-}

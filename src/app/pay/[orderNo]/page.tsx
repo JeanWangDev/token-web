@@ -170,6 +170,7 @@ export default function PayCashierPage() {
   const refunded = order.status === "refunded";
   const pending = order.status === "pending";
   const qrValue = order.qrContent || order.payUrl || "";
+  const externalUrl = /^https?:\/\//i.test(qrValue) ? qrValue : order.payUrl || "";
 
   const method = order.payMethod === "aggpay" || !order.payMethod ? queryMethod || order.payMethod : order.payMethod;
   const payLabel =
@@ -257,12 +258,13 @@ export default function PayCashierPage() {
               </div>
 
               <div className="cashier-actions">
-                {pending && order.payUrl ? (
+                {pending && externalUrl ? (
                   <a
-                    href={order.payUrl}
+                    href={externalUrl}
                     target="_blank"
                     rel="noreferrer"
-                    className="btn btn-primary cashier-mobile-pay"
+                    className="btn"
+                  style={{ justifyContent: "center" }}
                   >
                     {t("打开支付页")}
                   </a>
