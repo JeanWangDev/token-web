@@ -67,7 +67,7 @@ export default function BillingPage() {
 
   const amountPreview = mode === "package" ? (picked?.priceCny ?? 0) : customValue;
 
-  const submit = async () => {
+  const submit = async (payType?: string) => {
     if (amountPreview <= 0) {
       toast("请选择套餐或填写充值金额", "err");
       return;
@@ -91,10 +91,11 @@ export default function BillingPage() {
       const created = await PayApi.create({
         packageId: mode === "package" ? picked?.id : undefined,
         amountCny: mode === "custom" ? customValue : undefined,
-        payMethod: channel === "aggpay" ? payMethod : channel,
+        payMethod: channel === "aggpay" ? (payType ?? payMethod) : channel,
       });
       setOrders((prev) => [created, ...prev].slice(0, 20));
-      router.push(`/pay/${created.orderNo}`);
+      const chosen = payType ?? payMethod;
+      router.push(`/pay/${created.orderNo}${channel === "aggpay" ? `?m=${chosen}` : ""}`);
     } catch (err) {
       toast(err instanceof Error ? err.message : t("下单失败"), "err");
     } finally {
@@ -303,7 +304,12 @@ export default function BillingPage() {
                   <button
                     key={item.v}
                     className={`checkout-app ${payMethod === item.v ? "is-on" : ""}`}
-                    onClick={() => setPayMethod(item.v)}
+                    disabled={busy || amountPreview <= 0}
+                    onClick={() => {
+                      setPayMethod(item.v);
+                      // 点「微信支付 / 支付宝」即下单并跳转收银台，少一次点击
+                      void submit(item.v);
+                    }}
                   >
                     {item.label}
                   </button>
@@ -315,7 +321,7 @@ export default function BillingPage() {
           <div className="checkout-tips">
             <div className="checkout-tips-title">{t("支付说明")}</div>
             <ol>
-              <li>{t("确认订单后进入收银台，用微信或支付宝扫码")}</li>
+              <li>{t("点「微信支付 / 支付宝」会直接生成订单并跳转收银台扫码")}</li>
               <li>{t("支付成功后由通道回调，本页额度即时到账")}</li>
               <li>{t("单笔 ¥1 起，未支付订单 30 分钟内有效，可随时取消")}</li>
             </ol>
@@ -349,7 +355,7 @@ export default function BillingPage() {
           <button
             className="btn btn-primary checkout-submit"
             style={{ width: "100%", justifyContent: "center", height: 42, marginTop: 18 }}
-            onClick={submit}
+            onClick={() => submit()}
             disabled={busy || amountPreview <= 0}
           >
             {busy ? t("下单中…") : amountPreview <= 0 ? t("请先选择套餐") : t("去支付")}

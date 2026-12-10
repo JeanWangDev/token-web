@@ -38,6 +38,7 @@ export default function PayCashierPage() {
   const [checking, setChecking] = useState(false);
   const [busy, setBusy] = useState(false);
   const [left, setLeft] = useState(0);
+  const [queryMethod, setQueryMethod] = useState("");
   const notified = useRef<string | null>(null);
 
   const load = useCallback(async () => {
@@ -52,6 +53,12 @@ export default function PayCashierPage() {
       setLoading(false);
     }
   }, [orderNo, toast, t]);
+
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    const m = new URLSearchParams(window.location.search).get("m") ?? "";
+    if (m) setQueryMethod(m);
+  }, []);
 
   useEffect(() => {
     void load();
@@ -164,12 +171,21 @@ export default function PayCashierPage() {
   const pending = order.status === "pending";
   const qrValue = order.qrContent || order.payUrl || "";
 
+  const method = order.payMethod === "aggpay" || !order.payMethod ? queryMethod || order.payMethod : order.payMethod;
   const payLabel =
-    order.payMethod === "alipay"
+    method === "alipay"
       ? t("支付宝")
-      : order.payMethod === "wechat"
+      : method === "wechat"
         ? t("微信支付")
-        : t("微信 / 支付宝");
+        : method === "unionpay"
+          ? t("云闪付")
+          : t("微信 / 支付宝");
+  const scanHint =
+    method === "wechat"
+      ? t("请用微信扫一扫完成支付")
+      : method === "alipay"
+        ? t("请用支付宝扫一扫完成支付")
+        : t("扫一扫完成支付");
 
   return (
     <AppShell>
@@ -229,18 +245,28 @@ export default function PayCashierPage() {
                 </div>
 
                 <div className="cashier-scan-hint">
-                  {payLabel} · {t("扫一扫完成支付")}
+                  {payLabel} · {scanHint}
                 </div>
 
-                <div className={`cashier-timer ${left > 0 ? "" : "is-over"}`}>
+                <div className={`cashier-timer ${left > 0 ? "" : ""}`}>
                   <Clock size={13} />
                   {left > 0
                     ? `${t("支付剩余")} ${clock(left)}`
-                    : t("二维码已过期，请重新下单")}
+                    : t("扫码后请尽快完成支付，超时订单自动关闭")}
                 </div>
               </div>
 
               <div className="cashier-actions">
+                {pending && order.payUrl ? (
+                  <a
+                    href={order.payUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="btn btn-primary cashier-mobile-pay"
+                  >
+                    {t("打开支付页")}
+                  </a>
+                ) : null}
                 <button className="btn btn-primary" onClick={check} disabled={checking || !pending}>
                   {checking ? <Loader2 size={15} className="spin" /> : <RefreshCw size={15} />}
                   {t("我已支付，检测到账")}

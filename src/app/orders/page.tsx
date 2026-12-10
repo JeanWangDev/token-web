@@ -152,7 +152,7 @@ export default function OrdersPage() {
                       <td>{o.packageName}</td>
                       <td className="num">¥{o.amountCny.toFixed(2)}</td>
                       <td className="num">{usdCost(o.creditUsd)}</td>
-                      <td><span className="chip">{o.payMethod === "alipay" ? t("支付宝") : t("微信")}</span></td>
+                      <td><span className="chip">{o.payMethod === "alipay" ? t("支付宝") : o.payMethod === "wechat" ? t("微信支付") : t("微信 / 支付宝")}</span></td>
                       <td>
                         <span className={`chip ${STATUS_TONE[o.status] ?? ""}`}>
                           {t(STATUS_LABEL[o.status] ?? o.status)}
